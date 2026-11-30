@@ -1,0 +1,390 @@
+name: Release Firmware & Deploy Web Installer
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version override (e.g. 1.0.0-beta.1 or 1.0.0; defaults to platformio.ini)'
+        required: false
+        default: ''
+      channel:
+        description: 'Target release channel'
+        type: choice
+        options:
+          - auto
+          - beta
+          - stable
+        default: auto
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-release
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build Firmware & Publish GitHub Release
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      channel: ${{ steps.meta.outputs.channel }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify zero local secret files in repository
+        run: |
+          if [ -f src/secrets.h ]; then
+            echo "::error::src/secrets.h must never be tracked in Git!"
+            exit 1
+          fi
+
+      - name: Resolve version and release channel
+        id: meta
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${TAG#v}"
+          elif [[ -n "${{ inputs.version }}" ]]; then
+            VERSION="${{ inputs.version }}"
+            VERSION="${VERSION#v}"
+            TAG="v${VERSION}"
+          else
+            VERSION="$(grep -E 'FW_VERSION=\\' platformio.ini | sed -E 's/.*FW_VERSION=\\"([^\\"]+)\\".*/\1/' | head -n 1)"
+            TAG="v${VERSION}"
+          fi
+
+          REQ_CH="${{ inputs.channel }}"
+          if [[ "$REQ_CH" == "beta" || "$REQ_CH" == "stable" ]]; then
+            CHANNEL="$REQ_CH"
+          elif [[ "$VERSION" == *"-beta"* || "$VERSION" == *"-rc"* || "$VERSION" == *"-alpha"* ]]; then
+            CHANNEL="beta"
+          else
+            CHANNEL="stable"
+          fi
+
+          if [[ "$CHANNEL" == "beta" ]]; then
+            IS_PRERELEASE="true"
+          else
+            IS_PRERELEASE="false"
+          fi
+
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "channel=${CHANNEL}" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=${IS_PRERELEASE}" >> "$GITHUB_OUTPUT"
+          echo "Resolved release: tag=${TAG} version=${VERSION} channel=${CHANNEL} prerelease=${IS_PRERELEASE}"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Cache PlatformIO toolchain & packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            .pio/libdeps
+          key: ${{ runner.os }}-pio-${{ hashFiles('platformio.ini', 'partitions.csv') }}
+          restore-keys: |
+            ${{ runner.os }}-pio-
+
+      - name: Install PlatformIO & esptool
+        run: pip install --upgrade platformio esptool
+
+      - name: Inject exact version and channel into universal_release build
+        env:
+          REL_VERSION: ${{ steps.meta.outputs.version }}
+          REL_CHANNEL: ${{ steps.meta.outputs.channel }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          ver = os.environ["REL_VERSION"]
+          ch = os.environ["REL_CHANNEL"]
+          with open("platformio.ini", "r", encoding="utf-8") as f:
+              txt = f.read()
+          txt = re.sub(r'-DFW_VERSION=\\"[^\\"]+\\"', f'-DFW_VERSION=\\\\"{ver}\\\\"', txt)
+          # Set universal_release default OTA channel to match built channel
+          pattern = r'(\[env:universal_release\][\s\S]*?-DDEFAULT_OTA_CHANNEL=\\")[^\\"]+(\\")'
+          txt = re.sub(pattern, rf'\g<1>{ch}\g<2>', txt, count=1)
+          with open("platformio.ini", "w", encoding="utf-8") as f:
+              f.write(txt)
+          PY
+
+      - name: Compile universal_release firmware
+        run: pio run -e universal_release
+
+      - name: Package merged 0x0 USB binary, app-only OTA binary & manifests
+        env:
+          REL_VERSION: ${{ steps.meta.outputs.version }}
+          REL_CHANNEL: ${{ steps.meta.outputs.channel }}
+          PAGES_BASE: https://theotherlawnchair.github.io/mlbscorebug
+        run: |
+          mkdir -p dist
+          BUILD_DIR=".pio/build/universal_release"
+          APP_BIN="dist/scorebug-${REL_CHANNEL}-app.bin"
+          MERGED_BIN="dist/scorebug-${REL_CHANNEL}-merged.bin"
+
+          # 1. App-only binary for HTTPS OTA updates
+          cp "${BUILD_DIR}/firmware.bin" "${APP_BIN}"
+          APP_SIZE=$(stat -c%s "${APP_BIN}")
+          if [ "${APP_SIZE}" -gt 4194304 ]; then
+            echo "::error::App binary (${APP_SIZE} B) exceeds 4MB OTA partition!"
+            exit 1
+          fi
+
+          # 2. Merged full-flash 0x0 binary for ESP Web Tools USB flashing
+          BOOT_APP0="$(find ~/.platformio/packages -path '*framework-arduinoespressif32*/tools/partitions/boot_app0.bin' | head -n 1)"
+          ESPTOOL_BIN="$HOME/.platformio/penv/bin/esptool"
+          if [ ! -x "${ESPTOOL_BIN}" ]; then
+            ESPTOOL_BIN="$(command -v esptool || command -v esptool.py)"
+          fi
+          echo "Using boot_app0=${BOOT_APP0}"
+          echo "Using esptool=${ESPTOOL_BIN}"
+
+          "${ESPTOOL_BIN}" --chip esp32s3 merge-bin \
+            -o "${MERGED_BIN}" \
+            --flash-mode dio \
+            --flash-freq 80m \
+            --flash-size 16MB \
+            0x0 "${BUILD_DIR}/bootloader.bin" \
+            0x8000 "${BUILD_DIR}/partitions.bin" \
+            0xe000 "${BOOT_APP0}" \
+            0x20000 "${BUILD_DIR}/firmware.bin"
+
+          # Sanity-verify merged binary starts with ESP32-S3 DIO/16MB/80MHz bootloader header
+          python3 - <<'PY'
+          import os
+          ch = os.environ["REL_CHANNEL"]
+          with open(f"dist/scorebug-{ch}-merged.bin", "rb") as f:
+              hdr = f.read(4)
+          with open(".pio/build/universal_release/bootloader.bin", "rb") as f:
+              bl = f.read(4)
+          assert hdr == bl, f"Header mismatch: merged={hdr.hex()} bootloader={bl.hex()}"
+          assert hdr[0] == 0xE9 and hdr[2] == 0x02, f"Unexpected flash header: {hdr.hex()}"
+          print(f"Verified merged 0x0 header: {hdr.hex()} (DIO / 80MHz / 16MB)")
+          PY
+
+          # 3. Compute SHA-256 and emit OTA manifest JSON
+          SHA256="$(sha256sum "${APP_BIN}" | awk '{print $1}')"
+          cat > "dist/ota-${REL_CHANNEL}.json" <<EOF
+          {
+            "version": "${REL_VERSION}",
+            "channel": "${REL_CHANNEL}",
+            "url": "${PAGES_BASE}/ota/scorebug-${REL_CHANNEL}-app.bin",
+            "sha256": "${SHA256}"
+          }
+          EOF
+
+          # 4. Emit ESP Web Tools manifest JSON (improv + erase prompt enabled)
+          if [ "${REL_CHANNEL}" = "beta" ]; then
+            TITLE="MLB Scorebug (Beta)"
+          else
+            TITLE="MLB Scorebug"
+          fi
+          cat > "dist/manifest-${REL_CHANNEL}.json" <<EOF
+          {
+            "name": "${TITLE}",
+            "version": "${REL_VERSION}",
+            "new_install_prompt_erase": true,
+            "improv": true,
+            "builds": [
+              {
+                "chipFamily": "ESP32-S3",
+                "parts": [
+                  {
+                    "path": "../firmware/scorebug-${REL_CHANNEL}-merged.bin",
+                    "offset": 0
+                  }
+                ]
+              }
+            ]
+          }
+          EOF
+
+          ls -lh dist/
+          cat "dist/ota-${REL_CHANNEL}.json"
+          cat "dist/manifest-${REL_CHANNEL}.json"
+
+      - name: Upload built artifacts for Pages assembly
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-dist
+          path: dist/
+          retention-days: 7
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REL_TAG: ${{ steps.meta.outputs.tag }}
+          REL_VERSION: ${{ steps.meta.outputs.version }}
+          REL_CHANNEL: ${{ steps.meta.outputs.channel }}
+          IS_PRERELEASE: ${{ steps.meta.outputs.is_prerelease }}
+        run: |
+          NOTES="## MLB Scorebug v${REL_VERSION} (${REL_CHANNEL})
+
+          - **Web Installer:** https://theotherlawnchair.github.io/mlbscorebug/
+          - **Channel:** \`${REL_CHANNEL}\`
+          - **Hardware:** Waveshare ESP32-S3-LCD-3.16 (16MB Flash, 8MB OPI PSRAM)
+          - **Artifacts:**
+            - \`scorebug-${REL_CHANNEL}-merged.bin\` — Full-flash 0x0 image (USB / ESP Web Tools)
+            - \`scorebug-${REL_CHANNEL}-app.bin\` — App-only OTA image (OTA partition)
+            - \`ota-${REL_CHANNEL}.json\` — Overnight OTA manifest with SHA-256
+            - \`manifest-${REL_CHANNEL}.json\` — ESP Web Tools manifest (Improv Wi-Fi enabled)"
+
+          if gh release view "${REL_TAG}" >/dev/null 2>&1; then
+            gh release upload "${REL_TAG}" dist/* --clobber
+          else
+            FLAGS="--title v${REL_VERSION}"
+            if [ "${IS_PRERELEASE}" = "true" ]; then
+              FLAGS="${FLAGS} --prerelease"
+            else
+              FLAGS="${FLAGS} --latest"
+            fi
+            gh release create "${REL_TAG}" dist/* ${FLAGS} --notes "${NOTES}"
+          fi
+
+  assemble-pages:
+    name: Assemble Dual-Channel Web Installer Site
+    needs: build-and-release
+    runs-on: ubuntu-latest
+    outputs:
+      can_deploy_pages: ${{ steps.visibility.outputs.can_deploy_pages }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download newly built channel artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: release-dist
+          path: fresh-dist
+
+      - name: Assemble _site with Web UI, STLs, and both Stable + Beta channels
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FRESH_CHANNEL: ${{ needs.build-and-release.outputs.channel }}
+        run: |
+          mkdir -p _site/manifests _site/firmware _site/ota _site/stl
+          cp -r web/* _site/
+          cp enclosure/stl/*.stl _site/stl/
+
+          # Fetch latest published stable release AND latest published beta release
+          python3 - <<'PY'
+          import json, os, subprocess, shutil, urllib.request
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          token = os.environ["GH_TOKEN"]
+          req = urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/releases?per_page=30",
+              headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  releases = json.loads(resp.read().decode("utf-8"))
+          except Exception as e:
+              print(f"Warning: could not query releases API: {e}")
+              releases = []
+
+          def find_release(prerelease_flag):
+              for rel in releases:
+                  if rel.get("draft"):
+                      continue
+                  if bool(rel.get("prerelease")) == prerelease_flag:
+                      return rel
+              return None
+
+          for ch, is_pre in [("stable", False), ("beta", True)]:
+              rel = find_release(is_pre)
+              if not rel:
+                  print(f"No existing {ch} GitHub Release found (skipping gracefully).")
+                  continue
+              tag = rel["tag_name"]
+              print(f"Fetching published {ch} assets from release {tag}...")
+              wanted = {
+                  f"scorebug-{ch}-merged.bin": f"_site/firmware/scorebug-{ch}-merged.bin",
+                  f"scorebug-{ch}-app.bin":    f"_site/ota/scorebug-{ch}-app.bin",
+                  f"ota-{ch}.json":            f"_site/ota/{ch}.json",
+                  f"manifest-{ch}.json":       f"_site/manifests/manifest-{ch}.json",
+              }
+              for asset in rel.get("assets", []):
+                  name = asset["name"]
+                  if name in wanted:
+                      dl_req = urllib.request.Request(
+                          asset["url"],
+                          headers={
+                              "Authorization": f"Bearer {token}",
+                              "Accept": "application/octet-stream",
+                          }
+                      )
+                      with urllib.request.urlopen(dl_req, timeout=60) as r, open(wanted[name], "wb") as out:
+                          shutil.copyfileobj(r, out)
+                      print(f"  -> {wanted[name]}")
+          PY
+
+          # Always overlay the freshly built channel artifacts so they are guaranteed current
+          cp "fresh-dist/scorebug-${FRESH_CHANNEL}-merged.bin" "_site/firmware/scorebug-${FRESH_CHANNEL}-merged.bin"
+          cp "fresh-dist/scorebug-${FRESH_CHANNEL}-app.bin"    "_site/ota/scorebug-${FRESH_CHANNEL}-app.bin"
+          cp "fresh-dist/ota-${FRESH_CHANNEL}.json"            "_site/ota/${FRESH_CHANNEL}.json"
+          cp "fresh-dist/manifest-${FRESH_CHANNEL}.json"       "_site/manifests/manifest-${FRESH_CHANNEL}.json"
+
+          echo "=== Assembled _site contents ==="
+          find _site -maxdepth 3 -ls
+
+      - name: Upload preview _site artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pages-site-preview
+          path: _site/
+          retention-days: 14
+
+      - name: Check repository visibility & GitHub Pages availability
+        id: visibility
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          IS_PRIVATE="$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.private')"
+          HAS_PAGES="false"
+          if gh api "repos/${GITHUB_REPOSITORY}/pages" >/dev/null 2>&1; then
+            HAS_PAGES="true"
+          fi
+          echo "Repository private=${IS_PRIVATE}, pages_enabled=${HAS_PAGES}"
+
+          if [ "${IS_PRIVATE}" = "true" ] && [ "${HAS_PAGES}" != "true" ]; then
+            echo "::notice::Repository is currently Private without GitHub Pages enabled. Firmware Release artifacts were published cleanly; skipping Pages deployment until the repository is flipped to Public and Pages (GitHub Actions) is enabled."
+            echo "can_deploy_pages=false" >> "$GITHUB_OUTPUT"
+          elif [ "${HAS_PAGES}" != "true" ]; then
+            echo "::notice::GitHub Pages is not yet enabled in repository Settings -> Pages (Source: GitHub Actions). Skipping Pages deployment for now; release artifacts are live."
+            echo "can_deploy_pages=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "can_deploy_pages=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload GitHub Pages artifact
+        if: steps.visibility.outputs.can_deploy_pages == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy-pages:
+    name: Deploy to GitHub Pages
+    needs: assemble-pages
+    if: needs.assemble-pages.outputs.can_deploy_pages == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,17 @@
+# Secrets & local credential overrides (NEVER commit)
+src/secrets.h
+*.local.*
+
+# Build outputs & PlatformIO cache
+.pio/
+build/
+_site/
+ota/releases/
+*.bin
+*.elf
+
+# IDE & OS artifacts
+.vscode/.browse*
+.vscode/ipch/
+.DS_Store
+Thumbs.db

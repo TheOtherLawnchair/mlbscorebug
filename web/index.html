@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MLB Scorebug — Web Installer</title>
+<meta name="description" content="One-click browser installer for the Waveshare ESP32-S3-LCD-3.16 standalone MLB Live Scorebug.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+  :root {
+    --bg: #000000;
+    --card: #141416;
+    --line: #1F1F23;
+    --line-strong: #2E2E34;
+    --text: #FFFFFF;
+    --sub: #A1A1AA;
+    --muted: #71717A;
+    --dim: #52525B;
+    --amber: #F59E0B;
+    --red: #EF4444;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.5;
+  }
+
+  .wrap {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 40px 24px 72px;
+  }
+
+  /* Top bar */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 44px;
+    flex-wrap: wrap;
+  }
+
+  .hw-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--sub);
+    background: var(--card);
+    border: 1px solid var(--line);
+    padding: 6px 10px;
+  }
+
+  .hw-dot {
+    width: 6px;
+    height: 6px;
+    background: var(--amber);
+    display: inline-block;
+  }
+
+  .gh-link {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    text-decoration: none;
+    letter-spacing: 0.02em;
+    transition: color 0.12s;
+  }
+  .gh-link:hover { color: var(--text); }
+
+  /* Hero */
+  .hero {
+    margin-bottom: 48px;
+  }
+
+  h1 {
+    font-size: clamp(32px, 5vw, 46px);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.08;
+    margin-bottom: 14px;
+  }
+
+  .lead {
+    font-size: 16px;
+    color: var(--sub);
+    max-width: 620px;
+    margin-bottom: 32px;
+  }
+
+  /* Live 820x320 SVG Bar Preview */
+  .preview-shell {
+    border: 1px solid var(--line);
+    background: var(--bg);
+    padding: 16px;
+  }
+
+  .bezel {
+    background: #08080A;
+    border: 1px solid var(--line-strong);
+    padding: 12px;
+  }
+
+  .preview-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: #000000;
+  }
+
+  .preview-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+
+  .preview-picker {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .swatch {
+    width: 12px;
+    height: 12px;
+    border: 1px solid var(--line-strong);
+    flex-shrink: 0;
+  }
+
+  .picker-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  select.team-select {
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--line-strong);
+    padding: 8px 12px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    min-width: 240px;
+    cursor: pointer;
+  }
+  select.team-select:focus { outline: none; border-color: var(--text); }
+
+  .preview-note {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* Section styling */
+  .section {
+    border-top: 1px solid var(--line);
+    padding: 40px 0;
+  }
+
+  .section-kicker {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  h2 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    margin-bottom: 8px;
+  }
+
+  .section-sub {
+    font-size: 14px;
+    color: var(--sub);
+    margin-bottom: 24px;
+    max-width: 660px;
+  }
+
+  /* Install Card */
+  .install-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    padding: 28px;
+  }
+
+  .install-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+  }
+
+  /* Segmented Channel Toggle */
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--line-strong);
+    background: var(--bg);
+  }
+
+  .seg button {
+    appearance: none;
+    background: transparent;
+    color: var(--sub);
+    border: 0;
+    padding: 10px 18px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.12s, color 0.12s;
+  }
+
+  .seg button + button {
+    border-left: 1px solid var(--line-strong);
+  }
+
+  .seg button.active {
+    background: var(--text);
+    color: var(--bg);
+  }
+
+  .seg button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .seg .ver-tag {
+    font-size: 11px;
+    font-weight: 500;
+    opacity: 0.72;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ESP Web Tools Install CTA */
+  .install-action {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .cta-btn {
+    appearance: none;
+    background: var(--text);
+    color: var(--bg);
+    border: 1px solid var(--text);
+    padding: 13px 26px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: opacity 0.12s;
+  }
+  .cta-btn:hover { opacity: 0.88; }
+
+  .unsupported-msg {
+    display: inline-block;
+    font-size: 13px;
+    color: var(--amber);
+    border: 1px solid var(--line-strong);
+    background: var(--bg);
+    padding: 10px 14px;
+  }
+
+  .channel-meta {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 24px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 3-Step Micro-Guide */
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    padding-top: 22px;
+    border-top: 1px solid var(--line);
+  }
+
+  @media (max-width: 680px) {
+    .steps { grid-template-columns: 1fr; }
+  }
+
+  .step {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .step-num {
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--line-strong);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .step-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 2px;
+  }
+
+  .step-desc {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* STL Grid */
+  .stl-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .stl-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    padding: 14px 16px;
+    text-decoration: none;
+    color: var(--text);
+    transition: border-color 0.12s;
+  }
+  .stl-card:hover { border-color: var(--text); }
+
+  .stl-name {
+    font-size: 13px;
+    font-weight: 600;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  .stl-desc {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .stl-dl {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--sub);
+    flex-shrink: 0;
+  }
+
+  .print-specs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 14px 16px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--sub);
+  }
+
+  .print-specs strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  /* Troubleshooting */
+  .trouble-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+
+  @media (max-width: 720px) {
+    .trouble-grid { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--line);
+    padding: 20px;
+  }
+
+  .panel h3 {
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 10px;
+  }
+
+  .panel p {
+    font-size: 13px;
+    color: var(--sub);
+    margin-bottom: 12px;
+  }
+
+  .cmd-list {
+    list-style: none;
+    border-top: 1px solid var(--line);
+  }
+
+  .cmd-list li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 12px;
+  }
+
+  .cmd-list code, .err-table code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--line-strong);
+    padding: 2px 6px;
+    white-space: nowrap;
+  }
+
+  .cmd-list span {
+    color: var(--muted);
+    text-align: right;
+  }
+
+  .err-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  .err-table th, .err-table td {
+    text-align: left;
+    padding: 9px 8px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+
+  .err-table th {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .err-table td { color: var(--sub); }
+
+  /* Footer */
+  footer {
+    border-top: 1px solid var(--line);
+    padding-top: 24px;
+    margin-top: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--dim);
+  }
+
+  footer a {
+    color: var(--muted);
+    text-decoration: none;
+  }
+  footer a:hover { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="hw-badge">
+      <span class="hw-dot"></span>
+      Waveshare ESP32-S3-LCD-3.16 · 820×320
+    </div>
+    <a class="gh-link" href="https://github.com/TheOtherLawnchair/mlbscorebug" target="_blank" rel="noopener">
+      github.com/TheOtherLawnchair/mlbscorebug ↗
+    </a>
+  </header>
+
+  <section class="hero">
+    <h1>MLB Scorebug</h1>
+    <p class="lead">
+      A standalone, razor-minimal live MLB scoreboard bar for your desk or shelf. Flash directly from Chrome or Edge over USB-C, connect Wi-Fi in seconds, and receive automatic overnight updates.
+    </p>
+
+    <div class="preview-shell">
+      <div class="bezel">
+        <svg id="scorebugSvg" class="preview-svg" viewBox="0 0 820 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Live MLB Scorebug 820 by 320 preview">
+          <rect width="820" height="320" fill="#000000"/>
+
+          <!-- Locked Left Score Anchor (0..279) -->
+          <rect id="svgAwayBar" x="0" y="32" width="4" height="96" fill="#DC2626"/>
+          <text id="svgAwayTri" x="22" y="80" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="44" font-weight="700">BOS</text>
+          <text x="22" y="110" fill="#A1A1AA" font-family="Inter,system-ui,sans-serif" font-size="21" font-weight="600">56-49</text>
+          <text x="260" y="109" text-anchor="end" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="80" font-weight="700">3</text>
+
+          <rect id="svgHomeBar" x="0" y="188" width="4" height="96" fill="#FFFFFF"/>
+          <text id="svgHomeTri" x="22" y="236" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="44" font-weight="700">NYY</text>
+          <text x="22" y="266" fill="#A1A1AA" font-family="Inter,system-ui,sans-serif" font-size="21" font-weight="600">64-41</text>
+          <text x="260" y="265" text-anchor="end" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="80" font-weight="700">5</text>
+
+          <line x1="278.5" y1="20" x2="278.5" y2="300" stroke="#1F1F23" stroke-width="1"/>
+
+          <!-- Center Game Situation Zone (279..488) -->
+          <text x="383" y="53" text-anchor="middle" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="28" font-weight="700">▼ 7TH</text>
+
+          <!-- Exactly 3 floating rotated squares: 2nd (lit), 3rd (empty stroke), 1st (lit) -->
+          <polygon points="383,83 402.5,102.5 383,122 363.5,102.5" fill="#F59E0B"/>
+          <polygon points="349,117 368.5,136.5 349,156 329.5,136.5" fill="none" stroke="#3F3F46" stroke-width="2.2"/>
+          <polygon points="417,117 436.5,136.5 417,156 397.5,136.5" fill="#F59E0B"/>
+
+          <!-- 3 Flat Circular Out Dots -->
+          <circle cx="351" cy="194" r="7" fill="#EF4444"/>
+          <circle cx="383" cy="194" r="7" fill="#EF4444"/>
+          <circle cx="415" cy="194" r="7" fill="#27272A"/>
+
+          <!-- Tabular Ball-Strike Count -->
+          <text x="383" y="259" text-anchor="middle" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="34" font-weight="600">3-2</text>
+
+          <line x1="488.5" y1="20" x2="488.5" y2="300" stroke="#1F1F23" stroke-width="1"/>
+
+          <!-- Right Matchup & Statcast Telemetry Zone (489..820) -->
+          <text x="505" y="53" fill="#71717A" font-family="Inter,system-ui,sans-serif" font-size="18" font-weight="600">P</text>
+          <text x="529" y="53" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="27" font-weight="700">CROCHET</text>
+          <text x="804" y="53" text-anchor="end" fill="#A1A1AA" font-family="Inter,system-ui,sans-serif" font-size="23" font-weight="700">88P</text>
+          <text x="529" y="83" fill="#A1A1AA" font-family="Inter,system-ui,sans-serif" font-size="19" font-weight="500">6.1 IP · 8 K</text>
+
+          <line x1="505" y1="102.5" x2="804" y2="102.5" stroke="#1F1F23" stroke-width="1"/>
+
+          <text x="505" y="144" fill="#71717A" font-family="Inter,system-ui,sans-serif" font-size="18" font-weight="600">AB</text>
+          <text id="svgBatter" x="539" y="144" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="27" font-weight="700">JUDGE</text>
+          <text x="804" y="144" text-anchor="end" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="21" font-weight="600">2-3, HR</text>
+          <text x="539" y="174" fill="#A1A1AA" font-family="Inter,system-ui,sans-serif" font-size="19" font-weight="500">.318 · 42 HR</text>
+
+          <!-- Flat Charcoal Pitch Telemetry Strip -->
+          <rect x="505" y="212" width="299" height="72" fill="#141416"/>
+          <text x="519" y="259" fill="#FFFFFF" font-family="Inter,system-ui,sans-serif" font-size="34" font-weight="600">98.2</text>
+          <text x="601" y="259" fill="#A1A1AA" font-family="Inter,system-ui,sans-serif" font-size="18" font-weight="600">MPH</text>
+          <text x="790" y="259" text-anchor="end" fill="#EF4444" font-family="Inter,system-ui,sans-serif" font-size="24" font-weight="700">4-SEAM</text>
+        </svg>
+      </div>
+
+      <div class="preview-controls">
+        <div class="preview-picker">
+          <span class="picker-label">Preview Club</span>
+          <span id="teamSwatch" class="swatch" style="background:#FFFFFF"></span>
+          <select id="teamPreview" class="team-select" aria-label="Preview MLB team"></select>
+        </div>
+        <div class="preview-note">
+          All 30 MLB teams supported — pick or switch your live team right after Wi-Fi setup.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- One-Click Browser Installer -->
+  <section class="section" id="install">
+    <div class="section-kicker">Browser Installer · Zero IDE Required</div>
+    <h2>Install Firmware</h2>
+    <p class="section-sub">
+      Flashes the full ESP32-S3 image and configures your Wi-Fi directly inside Chrome or Edge using Improv Wi-Fi Serial. Overnight OTA updates keep your board current automatically.
+    </p>
+
+    <div class="install-card">
+      <div class="install-top">
+        <div class="seg" role="tablist" aria-label="Firmware release channel">
+          <button type="button" id="chStable" class="active" onclick="selectChannel('stable')">
+            Stable <span class="ver-tag" id="verStable">checking...</span>
+          </button>
+          <button type="button" id="chBeta" onclick="selectChannel('beta')">
+            Beta <span class="ver-tag" id="verBeta">checking...</span>
+          </button>
+        </div>
+
+        <div class="install-action">
+          <esp-web-install-button id="installBtn" manifest="./manifests/manifest-stable.json">
+            <button slot="activate" class="cta-btn">Install MLB Scorebug</button>
+            <span slot="unsupported" class="unsupported-msg">
+              Open this page in Chrome or Edge on desktop to flash over USB-C.
+            </span>
+            <span slot="not-allowed" class="unsupported-msg">
+              Web Serial requires HTTPS or localhost.
+            </span>
+          </esp-web-install-button>
+        </div>
+      </div>
+
+      <div class="channel-meta" id="channelMeta">
+        Loading latest release manifest...
+      </div>
+
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div>
+            <div class="step-title">Plug in via USB-C</div>
+            <div class="step-desc">Connect your Waveshare ESP32-S3-LCD-3.16 to Chrome or Edge with a data USB-C cable.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div>
+            <div class="step-title">Install &amp; Enter Wi-Fi</div>
+            <div class="step-desc">Click Install, wait ~45 seconds, then enter your home Wi-Fi directly in the same dialog.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div>
+            <div class="step-title">Click "Visit Device"</div>
+            <div class="step-desc">Pick any of the 30 MLB teams and your timezone at <code>/setup</code> to launch immediately.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3D-Printed Enclosure -->
+  <section class="section" id="enclosure">
+    <div class="section-kicker">3D-Printable Case &amp; Stands</div>
+    <h2>Ultra-Minimal Enclosure</h2>
+    <p class="section-sub">
+      Snap-fit two-piece shell with zero visible screws, clean USB-C &amp; switch cutouts, and detachable 15° desk or 5° shelf stands. Parametric OpenSCAD source is included in the repository.
+    </p>
+
+    <div class="stl-grid">
+      <a class="stl-card" href="./stl/front_bezel.stl" download>
+        <div>
+          <div class="stl-name">front_bezel.stl</div>
+          <div class="stl-desc">Flush front bezel aligned to active LCD pixels</div>
+        </div>
+        <span class="stl-dl">STL ↓</span>
+      </a>
+      <a class="stl-card" href="./stl/back_shell.stl" download>
+        <div>
+          <div class="stl-name">back_shell.stl</div>
+          <div class="stl-desc">Rear shell with USB-C, switches &amp; sliding stand slot</div>
+        </div>
+        <span class="stl-dl">STL ↓</span>
+      </a>
+      <a class="stl-card" href="./stl/stand_desk_15deg.stl" download>
+        <div>
+          <div class="stl-name">stand_desk_15deg.stl</div>
+          <div class="stl-desc">15° angled desktop stand (slides into rear slot)</div>
+        </div>
+        <span class="stl-dl">STL ↓</span>
+      </a>
+      <a class="stl-card" href="./stl/stand_shelf_5deg.stl" download>
+        <div>
+          <div class="stl-name">stand_shelf_5deg.stl</div>
+          <div class="stl-desc">5° upright shelf / mantel stand</div>
+        </div>
+        <span class="stl-dl">STL ↓</span>
+      </a>
+      <a class="stl-card" href="./stl/snap_fit_test.stl" download>
+        <div>
+          <div class="stl-name">snap_fit_test.stl</div>
+          <div class="stl-desc">Quick 10-minute snap tolerance calibration clip</div>
+        </div>
+        <span class="stl-dl">STL ↓</span>
+      </a>
+    </div>
+
+    <div class="print-specs">
+      <span><strong>Material:</strong> Matte PLA (Black / Charcoal)</span>
+      <span><strong>Layer Height:</strong> 0.2 mm</span>
+      <span><strong>Supports:</strong> None (Zero Supports)</span>
+      <span><strong>Walls / Infill:</strong> 3 walls · 15% Gyroid</span>
+      <span><strong>Source:</strong> <a href="https://github.com/TheOtherLawnchair/mlbscorebug/tree/main/enclosure" target="_blank" rel="noopener" style="color:#fff">enclosure/*.scad ↗</a></span>
+    </div>
+  </section>
+
+  <!-- Family & Community Troubleshooting -->
+  <section class="section" id="troubleshooting">
+    <div class="section-kicker">Diagnostics &amp; Recovery</div>
+    <h2>Troubleshooting</h2>
+    <p class="section-sub">
+      Need to check Wi-Fi signal, switch routers without reflashing, or diagnose a network issue? Plug the Scorebug into any computer with Chrome or Edge — no software to install.
+    </p>
+
+    <div class="trouble-grid">
+      <div class="panel">
+        <h3>Browser Logs &amp; Console</h3>
+        <p>
+          Plug in via USB-C, click <strong>Install MLB Scorebug</strong> above, select the device, and choose <strong>Logs &amp; Console</strong>. Type any command and press Enter:
+        </p>
+        <ul class="cmd-list">
+          <li><code>STATUS</code><span>Firmware, Wi-Fi RSSI, IP, team, memory &amp; API health</span></li>
+          <li><code>RESET_WIFI</code><span>Clears Wi-Fi &amp; opens Setup mode</span></li>
+          <li><code>FORCE_OTA</code><span>Checks &amp; installs latest OTA update now</span></li>
+          <li><code>SET_TEAM 147</code><span>Switch club by MLB ID (147=NYY, 137=SFG)</span></li>
+          <li><code>HELP</code><span>Show all console commands</span></li>
+        </ul>
+        <p style="margin-top:12px;margin-bottom:0;font-size:12px;color:var(--muted)">
+          <strong>No computer handy?</strong> Double-tap the enclosure to show its local settings QR code, or unplug &amp; replug power 4× quickly (under 6s each) to launch the <code>Scorebug-Setup</code> Wi-Fi portal.
+        </p>
+      </div>
+
+      <div class="panel">
+        <h3>On-Screen Status Codes</h3>
+        <p>
+          If an issue persists for more than 3 minutes, a subtle muted code appears in the bottom-right corner (or centered during boot):
+        </p>
+        <table class="err-table">
+          <thead>
+            <tr><th>Code</th><th>Meaning &amp; Fix</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>ERR-WIFI</code></td>
+              <td>Cannot associate with router or wrong Wi-Fi password. Run <code>RESET_WIFI</code> or 4× power-cycle to re-enter credentials.</td>
+            </tr>
+            <tr>
+              <td><code>ERR-DNS</code></td>
+              <td>Wi-Fi is connected, but no internet or DNS failed. Check router internet connection or local DNS filter.</td>
+            </tr>
+            <tr>
+              <td><code>ERR-TIME</code></td>
+              <td>NTP clock sync failed. Ensure outbound UDP port 123 (<code>pool.ntp.org</code>) is permitted on the network.</td>
+            </tr>
+            <tr>
+              <td><code>ERR-API</code></td>
+              <td>MLB Stats API is temporarily unreachable or returned an HTTP error. Automatically retries until resolved.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>MLB Scorebug · Created by TheOtherLawnchair</span>
+    <span>
+      <a href="https://github.com/TheOtherLawnchair/mlbscorebug" target="_blank" rel="noopener">GitHub Repository</a>
+      &nbsp;·&nbsp;
+      <a href="https://github.com/TheOtherLawnchair/mlbscorebug/releases" target="_blank" rel="noopener">Releases</a>
+    </span>
+  </footer>
+</div>
+
+<script>
+const TEAMS = [
+  // AL East
+  { id: 147, tri: 'NYY', name: 'New York Yankees',       div: 'AL East',    accent: '#FFFFFF', batter: 'JUDGE' },
+  { id: 111, tri: 'BOS', name: 'Boston Red Sox',         div: 'AL East',    accent: '#DC2626', batter: 'DEVERS' },
+  { id: 110, tri: 'BAL', name: 'Baltimore Orioles',      div: 'AL East',    accent: '#FB5607', batter: 'HENDERSON' },
+  { id: 139, tri: 'TBR', name: 'Tampa Bay Rays',         div: 'AL East',    accent: '#8FBCE6', batter: 'DIAZ' },
+  { id: 141, tri: 'TOR', name: 'Toronto Blue Jays',      div: 'AL East',    accent: '#2563EB', batter: 'GUERRERO' },
+  // AL Central
+  { id: 114, tri: 'CLE', name: 'Cleveland Guardians',    div: 'AL Central', accent: '#E31937', batter: 'RAMIREZ' },
+  { id: 116, tri: 'DET', name: 'Detroit Tigers',         div: 'AL Central', accent: '#FA4616', batter: 'GREENE' },
+  { id: 118, tri: 'KCR', name: 'Kansas City Royals',     div: 'AL Central', accent: '#3B82F6', batter: 'WITT' },
+  { id: 142, tri: 'MIN', name: 'Minnesota Twins',        div: 'AL Central', accent: '#D31145', batter: 'BUXTON' },
+  { id: 145, tri: 'CWS', name: 'Chicago White Sox',      div: 'AL Central', accent: '#D4D4D8', batter: 'ROBERT' },
+  // AL West
+  { id: 117, tri: 'HOU', name: 'Houston Astros',         div: 'AL West',    accent: '#EB6E1F', batter: 'ALVAREZ' },
+  { id: 136, tri: 'SEA', name: 'Seattle Mariners',       div: 'AL West',    accent: '#00A99D', batter: 'RODRIGUEZ' },
+  { id: 140, tri: 'TEX', name: 'Texas Rangers',          div: 'AL West',    accent: '#2563EB', batter: 'SEAGER' },
+  { id: 108, tri: 'LAA', name: 'Los Angeles Angels',     div: 'AL West',    accent: '#EF4444', batter: 'TROUT' },
+  { id: 133, tri: 'ATH', name: 'Athletics',              div: 'AL West',    accent: '#16A34A', batter: 'ROOKER' },
+  // NL East
+  { id: 144, tri: 'ATL', name: 'Atlanta Braves',         div: 'NL East',    accent: '#E11D48', batter: 'ACUNA' },
+  { id: 143, tri: 'PHI', name: 'Philadelphia Phillies',  div: 'NL East',    accent: '#E81828', batter: 'HARPER' },
+  { id: 121, tri: 'NYM', name: 'New York Mets',          div: 'NL East',    accent: '#FF5910', batter: 'LINDOR' },
+  { id: 146, tri: 'MIA', name: 'Miami Marlins',          div: 'NL East',    accent: '#00A3E0', batter: 'EDWARDS' },
+  { id: 120, tri: 'WSH', name: 'Washington Nationals',   div: 'NL East',    accent: '#DC2626', batter: 'WOOD' },
+  // NL Central
+  { id: 158, tri: 'MIL', name: 'Milwaukee Brewers',      div: 'NL Central', accent: '#FFC52F', batter: 'CHOURIO' },
+  { id: 112, tri: 'CHC', name: 'Chicago Cubs',           div: 'NL Central', accent: '#2563EB', batter: 'TUCKER' },
+  { id: 138, tri: 'STL', name: 'St. Louis Cardinals',    div: 'NL Central', accent: '#C41E3A', batter: 'WINN' },
+  { id: 113, tri: 'CIN', name: 'Cincinnati Reds',        div: 'NL Central', accent: '#EF4444', batter: 'DE LA CRUZ' },
+  { id: 134, tri: 'PIT', name: 'Pittsburgh Pirates',     div: 'NL Central', accent: '#FDB827', batter: 'CRUZ' },
+  // NL West
+  { id: 137, tri: 'SFG', name: 'San Francisco Giants',   div: 'NL West',    accent: '#FD5A1E', batter: 'CHAPMAN' },
+  { id: 119, tri: 'LAD', name: 'Los Angeles Dodgers',    div: 'NL West',    accent: '#1D63DC', batter: 'OHTANI' },
+  { id: 135, tri: 'SDP', name: 'San Diego Padres',       div: 'NL West',    accent: '#FFC425', batter: 'TATIS' },
+  { id: 109, tri: 'ARI', name: 'Arizona Diamondbacks',   div: 'NL West',    accent: '#E31937', batter: 'MARTE' },
+  { id: 115, tri: 'COL', name: 'Colorado Rockies',       div: 'NL West',    accent: '#9370DB', batter: 'TOVAR' }
+];
+
+const DIVISIONS = ['AL East', 'AL Central', 'AL West', 'NL East', 'NL Central', 'NL West'];
+
+function initTeamPreview() {
+  const sel = document.getElementById('teamPreview');
+  DIVISIONS.forEach(div => {
+    const grp = document.createElement('optgroup');
+    grp.label = div;
+    TEAMS.filter(t => t.div === div).forEach(t => {
+      const o = document.createElement('option');
+      o.value = String(t.id);
+      o.textContent = `${t.tri} — ${t.name}`;
+      grp.appendChild(o);
+    });
+    sel.appendChild(grp);
+  });
+  sel.value = '147';
+  sel.addEventListener('change', () => applyTeamPreview(+sel.value));
+  applyTeamPreview(147);
+}
+
+function applyTeamPreview(id) {
+  const t = TEAMS.find(x => x.id === id) || TEAMS[0];
+  const opp = (t.tri === 'BOS')
+    ? { tri: 'NYY', accent: '#FFFFFF' }
+    : { tri: 'BOS', accent: '#DC2626' };
+
+  document.getElementById('svgAwayBar').setAttribute('fill', opp.accent);
+  document.getElementById('svgAwayTri').textContent = opp.tri;
+  document.getElementById('svgHomeBar').setAttribute('fill', t.accent);
+  document.getElementById('svgHomeTri').textContent = t.tri;
+  document.getElementById('svgBatter').textContent = t.batter;
+  document.getElementById('teamSwatch').style.background = t.accent;
+}
+
+const MANIFESTS = {
+  stable: { path: './manifests/manifest-stable.json', version: null, available: false },
+  beta:   { path: './manifests/manifest-beta.json',   version: null, available: false }
+};
+let activeChannel = 'stable';
+
+async function probeManifest(ch) {
+  try {
+    const r = await fetch(MANIFESTS[ch].path, { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    MANIFESTS[ch].version = data.version || 'unknown';
+    MANIFESTS[ch].available = true;
+  } catch (_) {
+    MANIFESTS[ch].version = null;
+    MANIFESTS[ch].available = false;
+  }
+}
+
+function selectChannel(ch) {
+  if (!MANIFESTS[ch].available && MANIFESTS[ch === 'stable' ? 'beta' : 'stable'].available) {
+    ch = (ch === 'stable') ? 'beta' : 'stable';
+  }
+  activeChannel = ch;
+  document.getElementById('chStable').classList.toggle('active', ch === 'stable');
+  document.getElementById('chBeta').classList.toggle('active', ch === 'beta');
+  document.getElementById('installBtn').setAttribute('manifest', MANIFESTS[ch].path);
+
+  const info = MANIFESTS[ch];
+  const meta = document.getElementById('channelMeta');
+  if (info.available) {
+    const label = ch === 'stable' ? 'Stable release' : 'Beta pre-release';
+    meta.textContent = `${label} · v${info.version} · ESP32-S3 (16MB Flash / OPI PSRAM) · Improv Wi-Fi enabled`;
+  } else {
+    meta.textContent = 'No published firmware manifest found yet for this channel.';
+  }
+}
+
+async function initChannels() {
+  await Promise.all([probeManifest('stable'), probeManifest('beta')]);
+
+  const vS = document.getElementById('verStable');
+  const vB = document.getElementById('verBeta');
+  const bS = document.getElementById('chStable');
+  const bB = document.getElementById('chBeta');
+
+  if (MANIFESTS.stable.available) {
+    vS.textContent = 'v' + MANIFESTS.stable.version;
+    bS.disabled = false;
+  } else {
+    vS.textContent = 'coming soon';
+    bS.disabled = true;
+  }
+
+  if (MANIFESTS.beta.available) {
+    vB.textContent = 'v' + MANIFESTS.beta.version;
+    bB.disabled = false;
+  } else {
+    vB.textContent = 'none';
+    bB.disabled = true;
+  }
+
+  selectChannel(MANIFESTS.stable.available ? 'stable' : 'beta');
+}
+
+initTeamPreview();
+initChannels();
+</script>
+</body>
+</html>
