@@ -192,16 +192,14 @@ if (mode == "assembled") {
 
 } else if (mode == "check_collision_board") {
     // Test physical LCD + PCB + brass standoffs + SWITCH/BOOT/RST + headers against both shells -> MUST BE EMPTY!
+    // Translates test volume by +0.02 mm along Z (away from the exact Z=z_pcb_front seating plane) to catch any true penetration.
     intersection() {
         union() {
             front_bezel_body();
             back_shell_assembly();
         }
-        intersection() {
+        translate([0, 0, 0.02])
             ghost_waveshare_physical();
-            translate([0, 0, z_glass + board_total_depth / 2.0])
-                cube([120, 60, board_total_depth - 0.20], center = true);
-        }
     }
 
 } else if (mode == "check_collision_shells") {
@@ -209,5 +207,23 @@ if (mode == "assembled") {
     intersection() {
         front_bezel_body();
         back_shell_assembly();
+    }
+
+} else if (mode == "check_glass_clearance") {
+    // STRICT ZERO-PINCH PROOF:
+    // Verifies a +0.25 mm protective halo around ALL 4 sides/corners of the sharp rectangular LCD glass
+    // AND a 0.30 mm air-gap zone directly in front of the glass (Z = 1.15 .. 1.45) has ZERO intersection
+    // with either front_bezel or back_shell! MUST BE 100% EMPTY!
+    intersection() {
+        union() {
+            front_bezel_body();
+            back_shell_assembly();
+        }
+        union() {
+            // Sharp rectangular LCD glass + 0.25 mm radial tolerance envelope (Z = 1.15 .. 3.80)
+            translate([board_cx, board_cy, front_lip_z + 0.05])
+                linear_extrude(height = z_pcb_front - (front_lip_z + 0.05) - 0.05)
+                    square([lcd_len + 0.50, lcd_wid + 0.50], center = true);
+        }
     }
 }

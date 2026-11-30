@@ -33,23 +33,27 @@ module front_bezel_body() {
                                 aperture_r + aperture_bevel);
             }
 
-        // 3. Stepped internal pocket for LCD module (Z = z_glass .. z_split + 0.2)
-        //    Preserved identically — confirmed perfect fit on printed hardware!
-        translate([board_cx, board_cy, z_glass])
-            linear_extrude(height = z_split - z_glass + 0.2)
-                rrect2d(lcd_len + 2 * tol_pcb, lcd_wid + 2 * tol_pcb, 0.8);
+        // 3. Floating zero-contact LCD clearance pocket (Z = front_lip_z = 1.10 .. z_split + 0.2)
+        //    - Widened to tol_lcd = 0.45 mm/side (77.50 x 32.10 mm) with tight r = 0.25 mm corners
+        //      so the square IPS glass corners NEVER wedge or experience radial pinch!
+        //    - LCD front glass sits at Z = 1.45 mm (0.35 mm air gap behind front_lip_z = 1.10 mm),
+        //      while the rigid FR4 PCB rests solidly on the Z = 3.85 mm step below!
+        translate([board_cx, board_cy, front_lip_z])
+            linear_extrude(height = z_split - front_lip_z + 0.2)
+                rrect2d(lcd_len + 2 * tol_lcd, lcd_wid + 2 * tol_lcd, 0.25);
 
-        // 4a. PCB footprint pocket (exact PCB registration at Z = z_pcb_front - 0.10 .. z_split + 0.2)
-        translate([board_cx, board_cy, z_pcb_front - 0.10])
-            linear_extrude(height = z_split - (z_pcb_front - 0.10) + 0.2)
+        // 4a. Rigid FR4 PCB seating shelf & X/Y registration pocket (Z = z_pcb_front = 3.85 .. z_split + 0.2)
+        //     Carries 100% of Z-axis clamping force on the bare 0.625–0.675 mm FR4 PCB outer rim
+        //     all around all 4 sides — ZERO force ever touches the IPS LCD glass!
+        translate([board_cx, board_cy, z_pcb_front])
+            linear_extrude(height = z_split - z_pcb_front + 0.2)
                 rrect2d(pcb_len + 2 * tol_pcb, pcb_wid + 2 * tol_pcb, 1.5);
 
-        // 4b. Precision female rabbet step around perimeter (Z = reg_z_top - 0.15 .. z_split + 0.2)
+        // 4b. Precision female rabbet step around perimeter (Z = reg_z_top - 0.10 .. z_split + 0.2)
         //     Receives back_shell's continuous 4-sided alignment skirt with ±0.12 mm fit!
-        //     Keeps solid wall_side_y (1.60 mm) on top/bottom & wall_end_rf (1.80 mm) on ends.
-        //     Note: PCB is already seated rigidly below reg_z_top (Z = 3.40 .. 4.20) in pocket 4a!
-        translate([0, 0, reg_z_top - 0.15])
-            linear_extrude(height = z_split - (reg_z_top - 0.15) + 0.2)
+        //     PCB stays seated rigidly below reg_z_top (Z = 3.85 .. 4.50) in pocket 4a!
+        translate([0, 0, reg_z_top - 0.10])
+            linear_extrude(height = z_split - (reg_z_top - 0.10) + 0.2)
                 rrect2d(case_w - 2 * wall_end_rf, case_h - 2 * wall_side_y,
                         max(1.2, case_r - wall_side_y));
 
@@ -63,14 +67,16 @@ module front_bezel_body() {
                 rrect2d(rf_cav_w, case_h - 2 * wall_side_y - 2.0, 2.0);
 
         // 4d. Internal clearance pocket along SWITCH / BOOT / RST edge (Y = pcb_btn_y)
+        //     Extended generously past the slide switch body toward the bottom-right corner
+        //     so neither the switch housing nor actuator nub can ever push on the PCB edge!
         btn_cav_x0 = rst_x - usb_dir * 3.5;
-        btn_cav_x1 = switch_x + usb_dir * 5.8;
+        btn_cav_x1 = switch_x + usb_dir * 8.2;
         btn_cav_cx = (btn_cav_x0 + btn_cav_x1) / 2.0;
         btn_cav_w  = abs(btn_cav_x1 - btn_cav_x0);
-        btn_cav_y  = pcb_btn_y + btn_dir * 1.25;
+        btn_cav_y  = pcb_btn_y + btn_dir * 1.45;
         translate([btn_cav_cx, btn_cav_y, z_pcb_front])
             linear_extrude(height = z_split - z_pcb_front + 0.2)
-                square([btn_cav_w, 3.2], center = true);
+                square([btn_cav_w, 3.6], center = true);
 
         // 5. Internal snap-arm clearance slots + 45° self-supporting wedge catch ledges
         for (i = [0 : len(snap_hdr_xs) - 1]) {
@@ -98,8 +104,10 @@ module front_bezel_body() {
 
 // Self-supporting 45° snap-arm channel & recessed wedge-preload barb catch inside front bezel wall
 module snap_catch_cutout(cx, side_y, w) {
-    slot_w = w + 0.50; // Crisp 0.25 mm lateral clearance per side (tighter than old 0.40 mm)
-    y_in   = pcb_wid / 2.0 - 0.5;
+    slot_w = w + 0.50; // Crisp 0.25 mm lateral clearance per side
+    // Keep snap channel strictly OUTSIDE the PCB rim (16.675 mm) so the Z=3.85 mm PCB seating shelf
+    // stays 100% continuous & unbroken around the entire perimeter!
+    y_in   = snap_arm_y_in - 0.45;       // 17.38 mm (0.45 mm clear inside snap arm, outside PCB!)
     y_wall = case_h / 2.0 - wall_side_y; // 19.00 mm (inner face of outer bezel wall)
 
     // Vertical clearance pocket down to Z = snap_z_tip - 0.25 (1.75 mm) so arm never bottoms out
@@ -123,21 +131,37 @@ module snap_catch_cutout(cx, side_y, w) {
 
 // Relief on the rear side of the front bezel's USB-C end wall (ONLY Z >= 2.60 mm)
 module usbc_bezel_relief() {
-    dz    = z_split - usbc_front_stop_z + 0.25;
-    x_in  = usbc_rear_in_x;
-    x_out = usb_dir * (case_w / 2.0 + 1.0);
-    cx    = (x_in + x_out) / 2.0;
-    xw    = abs(x_out - x_in);
+    // 1. Outer USB-C plug bay strictly outside the PCB edge (Z = 2.60 .. z_split)
+    //    Preserves the full unbroken Z = 3.85 mm PCB seating ledge on the USB-C end!
+    dz_out = z_split - usbc_front_stop_z + 0.25;
+    x_pcb  = pcb_usb_x + usb_dir * 0.15;
+    x_out  = usb_dir * (case_w / 2.0 + 1.0);
+    cx_out = (x_pcb + x_out) / 2.0;
+    xw_out = abs(x_out - x_pcb);
 
-    translate([cx, 0, usbc_front_stop_z])
+    translate([cx_out, 0, usbc_front_stop_z])
     hull() {
         translate([0, 0, 0])
-            cube([xw, usbc_bay_h, 0.02], center = true);
-        translate([0, 0, dz])
-            cube([xw, usbc_bay_h + 2.0, 0.02], center = true);
+            cube([xw_out, usbc_bay_h, 0.02], center = true);
+        translate([0, 0, dz_out])
+            cube([xw_out, usbc_bay_h + 2.0, 0.02], center = true);
     }
 
-    // Rear-edge cable relief (Z = 4.60 .. z_split) outside PCB edge for downward-exiting 90° cables
+    // 2. Inner bevel-seat clearance behind PCB front (Z >= z_pcb_front + 0.50 = 4.35 .. z_split)
+    //    Allows molded 90° USB-C plug faces to seat 100% flush against the receptacle!
+    z_in_start = z_pcb_front + 0.50;
+    dz_in      = z_split - z_in_start + 0.25;
+    cx_in      = (usbc_rear_in_x + x_out) / 2.0;
+    xw_in      = abs(x_out - usbc_rear_in_x);
+    translate([cx_in, 0, z_in_start])
+    hull() {
+        translate([0, 0, 0])
+            cube([xw_in, usbc_bay_h, 0.02], center = true);
+        translate([0, 0, dz_in])
+            cube([xw_in, usbc_bay_h + 2.0, 0.02], center = true);
+    }
+
+    // 3. Rear-edge cable relief (Z = z_split - 1.0 .. z_split) outside PCB edge for downward-exiting 90° cables
     x_dn_in = pcb_usb_x + usb_dir * 0.30;
     cx_dn   = (x_dn_in + x_out) / 2.0;
     xw_dn   = abs(x_out - x_dn_in);

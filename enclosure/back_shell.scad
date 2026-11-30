@@ -40,6 +40,15 @@ module back_shell_assembly() {
             rotate([90, 0, 0])
                 cylinder(d = rst_pinhole_d, h = 10.0, center = true);
 
+        // 4x Recessed M2 screw-head clearance wells at the 4 corner mounting holes (Z = 10.80 .. 11.75)
+        // Prevents proud M2 pan-head screws on the factory acrylic backplate from ever tilting/pinching a corner!
+        for (sx = [hole_usb_x, hole_rf_x]) {
+            for (sy = [-hole_span_wid / 2.0, hole_span_wid / 2.0]) {
+                translate([sx, sy, z_standoff_nom])
+                    cylinder(d = 3.90, h = 1.00);
+            }
+        }
+
         // Lower half of discreet bottom seam pry notch (X = 0, Y = -case_h/2)
         translate([0, -case_h / 2.0, z_split])
             hull() {
@@ -67,18 +76,30 @@ module back_shell_assembly() {
                 snap_arm_tab(snap_btn_xs[i],  btn_dir, snap_btn_ws[i]);
             }
 
-            // 2c. 4x flat corner standoff contact pads (0.10 mm proud of 10.65 floor -> 9.45 mm board room!)
+            // 2c. 4x Annular non-crushing corner standoff pads (Z = 10.85 .. 11.30 -> 0.10 mm gentle clearance
+            //     behind nominal 10.75 mm standoff/acrylic plane, with Ø3.9 mm center M2 screw-head relief!)
+            //     Holds PCB securely on front_bezel's Z=3.85 mm bare-FR4 shelf with ZERO force on the LCD glass!
             for (sx = [hole_usb_x, hole_rf_x]) {
                 for (sy = [-hole_span_wid / 2.0, hole_span_wid / 2.0]) {
-                    translate([sx, sy, z_board_back - 0.10])
-                        cylinder(d1 = 5.4, d2 = 6.2, h = 0.25);
+                    translate([sx, sy, z_standoff_nom + 0.10])
+                        difference() {
+                            cylinder(d1 = 7.0, d2 = 7.6, h = z_board_back - (z_standoff_nom + 0.10) + 0.15);
+                            translate([0, 0, -0.1])
+                                cylinder(d = 3.90, h = 1.2);
+                        }
                 }
             }
         }
 
-        // Keep USB-C bay, dovetail, and internal board/switch zone 100% clear!
+        // Keep USB-C bay, dovetail, screw-head wells, and internal board/switch zone 100% clear!
         usbc_rear_recess();
         rear_dovetail_cutout();
+        for (sx = [hole_usb_x, hole_rf_x]) {
+            for (sy = [-hole_span_wid / 2.0, hole_span_wid / 2.0]) {
+                translate([sx, sy, z_standoff_nom - 0.05])
+                    cylinder(d = 3.90, h = 1.05);
+            }
+        }
     }
 }
 
@@ -139,9 +160,9 @@ module registration_skirt() {
 
         // Clear SWITCH / BOOT / RST edge cleanly so skirt NEVER touches protruding switch or buttons!
         btn_clr_x0 = rst_x - usb_dir * 3.5;
-        btn_clr_x1 = switch_x + usb_dir * 6.0;
-        translate([(btn_clr_x0 + btn_clr_x1) / 2.0, pcb_btn_y + btn_dir * 1.5, z_split - 0.5])
-            cube([abs(btn_clr_x1 - btn_clr_x0), 5.0, 5.0], center = true);
+        btn_clr_x1 = switch_x + usb_dir * 8.2;
+        translate([(btn_clr_x0 + btn_clr_x1) / 2.0, pcb_btn_y + btn_dir * 1.6, z_split - 0.5])
+            cube([abs(btn_clr_x1 - btn_clr_x0), 5.2, 5.0], center = true);
 
         // Clear PCB footprint completely (safety guarantee: zero collision with board edges!)
         translate([board_cx, board_cy, z_pcb_front - 0.2])

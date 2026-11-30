@@ -90,38 +90,45 @@ i2c_hdr_x  = usb_hdr_x  - usb_dir * 16.97;         // +15.090
 // 3. Monolithic Apple-Style Outer Envelope & FDM Tolerances (0.4 mm nozzle)
 // ============================================================================
 tol_fit        = 0.22;    // Mechanical sliding / snap clearance
-tol_pcb        = 0.30;    // Per-side PCB & LCD pocket clearance (absorbs ±0.15 mm LCD spec)
+tol_pcb        = 0.30;    // Per-side rigid FR4 PCB registration pocket clearance
+tol_lcd        = 0.45;    // Generous per-side radial LCD air gap (absorbs ±0.15 mm LCD + FDM corners!)
 
 // Outer monolithic bar dimensions (centered on active screen at X=0, Y=0)
 case_w         = 90.00;   // Exact horizontal margins: (90.00 - 67.65)/2 = 11.175 mm each side!
 case_h         = 41.20;   // Exact vertical margins:   (41.20 - 26.40)/2 =  7.400 mm each side!
-case_d         = 13.40;   // Slim monolithic profile (lip 1.1 + board 9.3 + rear wall 3.0)
+case_d         = 14.00;   // Slim monolithic profile (+0.60 mm for floating-glass zero-pinch stack;
+                          // rear dovetail geometry is 100% unchanged -> fits existing printed stands!)
 case_r         = 4.60;    // Smooth continuous outer corner radius
 
 front_chamfer  = 0.80;    // Crisp 45° front perimeter micro-chamfer (zero overhang face-down)
 rear_chamfer   = 0.80;    // Matching 45° rear perimeter micro-chamfer
 seam_chamfer   = 0.40;    // Intentional 45° shadow-gap architectural parting line
 
-// Front lip & internal Z planes
+// Front lip & internal Z planes (ZERO-PINCH FLOATING GLASS ARCHITECTURE!)
+// 100% of Z clamping load is carried by the rigid FR4 PCB rim (Z = z_pcb_front = 3.85 mm).
+// The IPS LCD glass floats 0.35 mm BEHIND the front bezel lip (Z = 1.45 vs 1.10) with
+// 0.45 mm radial air clearance around all 4 edges & corners -> ZERO backlight pressure bleed!
 front_lip_z    = 1.10;    // Razor-thin solid front bezel thickness
-z_glass        = front_lip_z;                        //  1.10
-z_pcb_front    = z_glass + board_pcb_front_z;        //  3.50
-z_pcb_back     = z_glass + board_pcb_back_z;         //  5.00
-// Add +0.25 mm depth margin above nominal 9.30 mm board stack so LCD ±0.15 mm & M2 screw
-// heads NEVER prop the parting seam open (keeps outer case_d = 13.40 identical for existing stand!)
-board_z_margin = 0.25;
-z_board_back   = z_glass + board_total_depth + board_z_margin; // 10.65 (rear cavity floor)
-z_split        = 5.60;                               // Front bezel / back shell parting plane
-rear_wall_z    = case_d - z_board_back;              //  2.75 mm rear wall (1.80 dovetail + 0.95 backing)
+glass_air_gap  = 0.35;    // Guaranteed air gap between front bezel lip (1.10) & LCD glass (1.45)
+z_glass        = front_lip_z + glass_air_gap;        //  1.45 (nominal LCD glass front surface)
+z_pcb_front    = z_glass + board_pcb_front_z;        //  3.85 (rigid FR4 PCB seating ledge!)
+z_pcb_back     = z_glass + board_pcb_back_z;         //  5.35 (back face of PCB)
+z_standoff_nom = z_glass + board_total_depth;        // 10.75 (nominal back of standoffs / acrylic plate)
+// Back shell floor sits 0.45 mm behind nominal standoff plane; annular corner rings at Z = 10.85
+// leave a gentle 0.10 mm non-crushing margin + Ø3.9 mm central M2 screw-head relief wells!
+board_z_margin = 0.45;
+z_board_back   = z_standoff_nom + board_z_margin;    // 11.20 (rear cavity floor)
+z_split        = 5.80;                               // Front bezel / back shell parting plane
+rear_wall_z    = case_d - z_board_back;              //  2.80 mm rear wall (1.80 dovetail + 1.00 backing!)
 
 assert(rear_wall_z >= 2.60, "Rear wall too thin for flush dovetail!");
 assert((case_w/2.0 - abs(pcb_usb_x)) >= 3.50, "USB-C end outer bezel wall too thin!");
 assert((case_w/2.0 - abs(pcb_rf_x))  >= 4.50, "Wi-Fi end should preserve RF clearance!");
 
-// Screen aperture (+0.35 mm per side -> 68.35 x 27.10 mm, dead centered!)
-aperture_clr   = 0.35;
-aperture_w     = active_len + 2 * aperture_clr;      // 68.35
-aperture_h     = active_wid + 2 * aperture_clr;      // 27.10
+// Screen aperture (+0.55 mm per side -> 68.75 x 27.50 mm, dead centered! Crisp wide viewing angle)
+aperture_clr   = 0.55;
+aperture_w     = active_len + 2 * aperture_clr;      // 68.75
+aperture_h     = active_wid + 2 * aperture_clr;      // 27.50
 aperture_r     = 1.00;                               // Subtle micro-radius on aperture corners
 aperture_flat  = 0.50;                               // Razor knife-edge front thickness before 45° rear bevel
 aperture_bevel = front_lip_z - aperture_flat;        // 0.60 mm 45° rear bevel (eliminates edge shadow)
@@ -137,8 +144,8 @@ wall_end_rf    = 1.80;    // Clean RF-transparent plastic wall at Wi-Fi end
 // eliminating ALL side-to-side and up-and-down seam movement!
 reg_clr        = 0.12;    // Tight locating slip fit per side (Bambu A1 precision)
 reg_lip_thick  = 1.15;    // Rigid perimeter alignment lip thickness
-reg_lip_h      = 1.25;    // Engagement depth into front_bezel (Z = 4.35 .. 5.60)
-reg_z_top      = z_split - reg_lip_h; // 4.35 mm
+reg_lip_h      = 1.20;    // Engagement depth into front_bezel (Z = 4.60 .. 5.80)
+reg_z_top      = z_split - reg_lip_h; // 4.60 mm (leaves full 0.75 mm PCB pocket depth below!)
 
 // 4x balanced internal cantilever snap tabs (2 top, 2 bottom), placed strictly clear of
 // SWITCH (-24.5..-33.2), BOOT (-13.8..-17.4), RST (-3.0..-6.6), and corner standoffs.
