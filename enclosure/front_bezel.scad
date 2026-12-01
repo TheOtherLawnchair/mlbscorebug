@@ -161,13 +161,16 @@ module usbc_bezel_relief() {
             cube([xw_in, usbc_bay_h + 2.0, 0.02], center = true);
     }
 
-    // 3. Rear-edge cable relief (Z = z_split - 1.0 .. z_split) outside PCB edge for downward-exiting 90° cables
-    x_dn_in = pcb_usb_x + usb_dir * 0.30;
-    cx_dn   = (x_dn_in + x_out) / 2.0;
-    xw_dn   = abs(x_out - x_dn_in);
-    translate([cx_dn, -case_h / 4.0 - 1.0, z_split - 1.0])
-        linear_extrude(height = 1.25)
-            square([xw_dn, case_h / 2.0 + 2.0], center = true);
+    // 3. Optional lower-right corner cable relief (ONLY enabled when `usbc_down_relief = true`!)
+    //    Default `false` keeps the entire bottom-right corner 100% closed & monolithic!
+    if (usbc_down_relief) {
+        x_dn_in = pcb_usb_x + usb_dir * 0.30;
+        cx_dn   = (x_dn_in + x_out) / 2.0;
+        xw_dn   = abs(x_out - x_dn_in);
+        translate([cx_dn, -case_h / 4.0 - 1.0, z_split - 1.0])
+            linear_extrude(height = 1.25)
+                square([xw_dn, case_h / 2.0 + 2.0], center = true);
+    }
 }
 
 front_bezel_body();

@@ -89,6 +89,11 @@ module back_shell_assembly() {
                         }
                 }
             }
+
+            // 2d. Enclosed USB-C rear-exit tunnel cheeks + CHG green LED light-baffle dam!
+            //     Boxes in the rear-exit USB-C bay right up to 0.25 mm from the PCB edge (zero overhang!)
+            //     so bright green light from the CHG LED (X=-39.7, Y=+9.0) cannot escape out the USB-C port!
+            usbc_light_baffle();
         }
 
         // Keep USB-C bay, dovetail, screw-head wells, and internal board/switch zone 100% clear!
@@ -190,14 +195,68 @@ module snap_arm_tab(cx, side_y, w) {
     }
 }
 
-// Open-backed low-profile right-angle USB-C rear recess (rear-exit & downward-exit plugs)
+// Support-free light-trap tunnel walls framing the USB-C rear-exit bay + CHG green LED rear light dam.
+// All features rise vertically off the rear shell floor (zero overhang when printed back-face-down!)
+// and stay strictly clear of the PCB, factory clear acrylic backplate, and 90° rear-exit USB-C plug.
+module usbc_light_baffle() {
+    x_outer = usb_dir * (case_w / 2.0 - wall_end_rf + 0.6); // Anchored solidly into outer right shell wall
+    x_inner = pcb_usb_x + usb_dir * 0.28;                   // Stops 0.28 mm strictly outside PCB & acrylic edge!
+    cx_chk  = (x_outer + x_inner) / 2.0;
+    xw_chk  = abs(x_outer - x_inner);
+
+    // 1. Full-depth upper & lower USB-C tunnel cheek walls (Z = reg_z_top + 0.15 = 4.75 .. z_board_back + 0.6)
+    //    Overlaps 1.05 mm across the Z=5.80 parting seam inside front_bezel's hollow rabbet like a camera
+    //    light-trap, sealing the gap between outer shell and PCB/acrylic edge right beside the USB-C port!
+    x_outer_trap = usb_dir * (case_w / 2.0 - wall_end_rf - reg_clr); // -43.08 (clears front_bezel rabbet wall!)
+    cx_trap      = (x_outer_trap + x_inner) / 2.0;
+    xw_trap      = abs(x_outer_trap - x_inner);
+    z_trap_top   = reg_z_top + 0.15; // 4.75 mm (0.25 mm clear of front_bezel 4.50 mm rabbet floor!)
+
+    for (sy = [-1, 1]) {
+        if (!usbc_down_relief || sy == 1) {
+            cy_chk = sy * (usbc_bay_h / 2.0 + usbc_baffle_t / 2.0);
+            // Outer base anchored solidly into back_shell's right wall (Z = z_split .. z_board_back + 0.6)
+            translate([cx_chk, cy_chk, (z_split + z_board_back + 0.6) / 2.0])
+                cube([xw_chk, usbc_baffle_t, (z_board_back + 0.6) - z_split], center = true);
+            // Overlapping light-trap tongue projecting into front_bezel rabbet (Z = 4.75 .. z_split + 0.2)
+            translate([cx_trap, cy_chk, (z_trap_top + z_split + 0.2) / 2.0])
+                cube([xw_trap, usbc_baffle_t, (z_split + 0.2) - z_trap_top], center = true);
+        }
+    }
+
+    // 2. CHG LED side baffle flange along the header-side (+Y when CCW) cheek (Y = +6.90 .. +14.80)
+    //    Blocks direct sideways line-of-sight from the CHG LED (X=-39.7, Y=+9.0) into the USB-C bay
+    //    and overlaps across the Z=5.80 parting seam while staying strictly outside the PCB & acrylic!
+    chg_side = -btn_dir; // +1 (TOP-RIGHT when viewing front, beside USB-C & header edge)
+    y_flange_0 = chg_side * (usbc_bay_h / 2.0);
+    y_flange_1 = chg_side * (hole_span_wid / 2.0 + 1.2);
+    translate([cx_chk, (y_flange_0 + y_flange_1) / 2.0, (z_split + z_board_back + 0.6) / 2.0])
+        cube([xw_chk, abs(y_flange_1 - y_flange_0), (z_board_back + 0.6) - z_split], center = true);
+    translate([cx_trap, (y_flange_0 + y_flange_1) / 2.0, (z_trap_top + z_split + 0.2) / 2.0])
+        cube([xw_trap, abs(y_flange_1 - y_flange_0), (z_split + 0.2) - z_trap_top], center = true);
+
+    // 3. Rear light-trap dam behind the CHG LED zone (Z = z_standoff_nom + 0.10 = 10.85 .. z_board_back + 0.2)
+    //    Seals the 0.35 mm rear cavity gap behind the acrylic plate around the CHG LED so green glow
+    //    cannot bounce sideways into the USB-C bay or down the rear cavity toward the ESP32 vent!
+    z_dam0 = z_standoff_nom + 0.10; // 10.85 mm (same non-crushing plane as corner standoff rings!)
+    z_dam1 = z_board_back + 0.25;   // Anchored into rear wall floor
+    // Horizontal dam strip separating CHG LED (+Y) from USB-C bay (Y = 0) along X = -41.58 .. -34.0
+    x_dam_in = pcb_usb_x - usb_dir * 7.3; // -34.0 mm (just past CHG LED & inductor)
+    translate([(x_inner + x_dam_in) / 2.0, chg_side * (usbc_bay_h / 2.0 + 0.8), (z_dam0 + z_dam1) / 2.0])
+        cube([abs(x_inner - x_dam_in), 1.6, z_dam1 - z_dam0], center = true);
+    // Vertical dam strip at X = -34.0 closing off the CHG LED corner toward the center ESP32 vent
+    translate([x_dam_in, chg_side * (usbc_bay_h / 2.0 + 4.4), (z_dam0 + z_dam1) / 2.0])
+        cube([1.6, 8.8, z_dam1 - z_dam0], center = true);
+}
+
+// Open-backed low-profile right-angle USB-C rear recess (rear-exit default; optional down-exit via usbc_down_relief)
 module usbc_rear_recess() {
     x_in  = usbc_rear_in_x;
     x_out = usb_dir * (case_w / 2.0 + 2.0);
     cx    = (x_in + x_out) / 2.0;
     xw    = abs(x_out - x_in);
 
-    // 1. Primary open-backed USB-C plug bay (14.6 mm tall, cuts cleanly past reg_z_top all the way to rear)
+    // 1. Primary open-backed USB-C plug bay (13.8 mm tall, cuts cleanly past reg_z_top all the way to rear)
     translate([cx, 0, reg_z_top - 1.0])
         linear_extrude(height = case_d - reg_z_top + 2.0)
             rrect2d(xw, usbc_bay_h, 2.2);
@@ -212,17 +271,20 @@ module usbc_rear_recess() {
                     rrect2d(xw + 1.4, usbc_bay_h + 1.4, 2.6);
         }
 
-    // 3. Clean lower-rear corner relief strictly outside PCB edge (clears downward 90° cables)
-    x_drop_in = pcb_usb_x + usb_dir * 0.30;
-    cx_drop   = (x_drop_in + x_out) / 2.0;
-    xw_drop   = abs(x_out - x_drop_in);
-    y_drop_0  = 0.0;
-    y_drop_1  = -case_h / 2.0 - 2.0;
-    cy_drop   = (y_drop_0 + y_drop_1) / 2.0;
-    yh_drop   = abs(y_drop_1 - y_drop_0);
-    translate([cx_drop, cy_drop, reg_z_top - 1.0])
-        linear_extrude(height = case_d - reg_z_top + 2.0)
-            square([xw_drop, yh_drop], center = true);
+    // 3. Optional lower-right corner relief (ONLY when `usbc_down_relief = true` for downward-exiting cables!)
+    //    Default `false` keeps the entire bottom-right corner 100% closed, solid & monolithic!
+    if (usbc_down_relief) {
+        x_drop_in = pcb_usb_x + usb_dir * 0.30;
+        cx_drop   = (x_drop_in + x_out) / 2.0;
+        xw_drop   = abs(x_out - x_drop_in);
+        y_drop_0  = 0.0;
+        y_drop_1  = -case_h / 2.0 - 2.0;
+        cy_drop   = (y_drop_0 + y_drop_1) / 2.0;
+        yh_drop   = abs(y_drop_1 - y_drop_0);
+        translate([cx_drop, cy_drop, reg_z_top - 1.0])
+            linear_extrude(height = case_d - reg_z_top + 2.0)
+                square([xw_drop, yh_drop], center = true);
+    }
 }
 
 // Flush 45° rear sliding dovetail receiver (UNCHANGED — confirmed perfect stand fit!)

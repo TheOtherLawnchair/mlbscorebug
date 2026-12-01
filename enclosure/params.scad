@@ -177,14 +177,20 @@ pry_h          = 1.20;    // 0.60 mm in bezel + 0.60 mm in back shell
 pry_depth      = 0.90;
 
 // ============================================================================
-// 5. Low-Profile Right-Angle USB-C Rear Recess (Open-Backed, Unbroken Front)
+// 5. Low-Profile Right-Angle USB-C Rear Recess (Closed-Corner Rear-Exit Tunnel)
 // ============================================================================
-// USB-C receptacle on PCB: X = pcb_usb_x (-41.3), Y = 0, Z = 5.00..8.26 (center Z = 6.63)
-usbc_z_center     = z_pcb_back + 1.63;               // 6.63 mm
-usbc_bay_h        = 14.60;                           // Generous vertical height for 11-13mm molded 90° plugs
+// Set `usbc_down_relief = true` ONLY if routing a downward-exiting 90° cable
+// (e.g. mounting flush under a shelf). Default `false` keeps the entire bottom-right
+// corner 100% solid, monolithic, and light-sealed for rear-exiting 90° stand cables!
+usbc_down_relief  = false;
+
+// USB-C receptacle on PCB: X = pcb_usb_x (-41.3), Y = 0, Z = 5.35..8.61 (center Z = 6.98)
+usbc_z_center     = z_pcb_back + 1.63;               // 6.98 mm
+usbc_bay_h        = 13.80;                           // Clean rear-exit bay for 10.5-13.0 mm molded 90° plugs
 usbc_front_stop_z = 2.60;                            // Front bezel keeps solid 2.60 mm unbroken front wall!
-                                                     // Clearance from plug center (6.63) to 2.60 = 4.03 mm -> fits plugs up to 8.06 mm thick!
+                                                     // Clearance from plug center (6.98) to 2.60 = 4.38 mm -> fits plugs up to 8.76 mm thick!
 usbc_rear_in_x    = pcb_usb_x - usb_dir * 1.20;      // Extends slightly past PCB edge so plug bevel seats 100% flush
+usbc_baffle_t     = 1.60;                            // Light-trap internal tunnel cheek wall thickness framing USB-C bay
 
 // ============================================================================
 // 6. Flush Rear 45° Sliding Dovetail Receiver & Floating Apple L-Stand
