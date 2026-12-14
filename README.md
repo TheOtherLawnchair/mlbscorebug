@@ -2,6 +2,10 @@
 
 A standalone, ultra-minimal live MLB scoreboard bar for the **Waveshare ESP32-S3-LCD-3.16** (`820×320` landscape display). Supports all 30 MLB teams, live pitch & Statcast telemetry, kinetic minimalist game-event animations, anti-spoiler broadcast delay, postseason auto-follow, off-season Swiss desk clock, and automatic overnight OTA firmware updates.
 
+![MLB Scorebug — Live Screens & Kinetic Animations Demo Reel](web/assets/demo-reel.gif)
+
+*Live Inning & Statcast pitch telemetry · Full-screen team-themed Home Run & Walk-Off takeovers · Vector Strikeout (`K`/`ꓘ`) & replay review overlays · Between Innings · Post-Game · Pre-Game · Division Standings · Off-Season Desk Clock*
+
 **One-Click Web Installer:** [https://theotherlawnchair.github.io/mlbscorebug/](https://theotherlawnchair.github.io/mlbscorebug/)
 
 ---
