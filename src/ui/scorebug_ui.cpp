@@ -710,14 +710,14 @@ static void build_utility_states(lv_obj_t* scr) {
     lv_qrcode_update(ui.portal_qr, kWifiQr, strlen(kWifiQr));
     lv_obj_center(ui.portal_qr);
 
-    make_label(ui.st_portal, &inter_semibold_18, COL_MUTED,   314, 50,  "WI-FI SETUP", LV_TEXT_ALIGN_LEFT, 470);
+    make_label(ui.st_portal, &inter_semibold_18, COL_MUTED,   314, 50,  "SCOREBUG SETUP", LV_TEXT_ALIGN_LEFT, 470);
     make_label(ui.st_portal, &inter_medium_20,   COL_SUB,     314, 84,  "1. SCAN QR OR JOIN WI-FI", LV_TEXT_ALIGN_LEFT, 470);
     make_label(ui.st_portal, &inter_semibold_34, COL_TEXT,    314, 112, "SCOREBUG-SETUP", LV_TEXT_ALIGN_LEFT, 470);
-    make_label(ui.st_portal, &inter_medium_20,   COL_SUB,     314, 168, "2. OPEN IN BROWSER", LV_TEXT_ALIGN_LEFT, 470);
+    make_label(ui.st_portal, &inter_medium_20,   COL_SUB,     314, 168, "2. OPEN SETUP PAGE", LV_TEXT_ALIGN_LEFT, 470);
     make_label(ui.st_portal, &inter_bold_28,     COL_BASE_ON, 314, 196, "192.168.4.1", LV_TEXT_ALIGN_LEFT, 470);
-    make_label(ui.st_portal, &inter_medium_16,   COL_MUTED,   314, 246, "SELECT YOUR HOME WI-FI & SAVE TO CONNECT", LV_TEXT_ALIGN_LEFT, 470);
+    make_label(ui.st_portal, &inter_medium_16,   COL_MUTED,   314, 246, "ENTER WI-FI & PICK YOUR TEAM IN ONE STEP", LV_TEXT_ALIGN_LEFT, 470);
 
-    // First-Run Team & Timezone Onboarding Screen (after Wi-Fi connects on universal_release)
+    // First-Run Team & Timezone Onboarding Screen (only shown if Wi-Fi was provisioned via USB Improv)
     ui.st_setup_team = make_box(scr, 0, 0, UI_WIDTH, UI_HEIGHT, COL_BG, LV_OPA_COVER);
     make_box(ui.st_setup_team, 0, 32, 4, 256, 0xFFFFFF);
     lv_obj_t* setup_qr_frame = make_box(ui.st_setup_team, 62, 56, 208, 208, 0xFFFFFF);
@@ -727,9 +727,9 @@ static void build_utility_states(lv_obj_t* scr) {
     lv_qrcode_set_light_color(ui.setup_qr, lv_color_hex(0xFFFFFF));
     lv_obj_center(ui.setup_qr);
 
-    make_label(ui.st_setup_team, &inter_semibold_22, COL_TEXT,  308, 52,  "ALMOST READY · PICK YOUR TEAM", LV_TEXT_ALIGN_LEFT, 488);
+    make_label(ui.st_setup_team, &inter_semibold_22, COL_TEXT,  308, 52,  "WI-FI CONNECTED · 1 STEP LEFT", LV_TEXT_ALIGN_LEFT, 488);
     make_hairline_h(ui.st_setup_team, 308, 92, 476);
-    make_label(ui.st_setup_team, &inter_medium_16,   COL_MUTED, 308, 112, "SCAN QR OR OPEN IN BROWSER", LV_TEXT_ALIGN_LEFT, 488);
+    make_label(ui.st_setup_team, &inter_medium_16,   COL_MUTED, 308, 112, "SCAN QR OR OPEN TO PICK YOUR TEAM", LV_TEXT_ALIGN_LEFT, 488);
     ui.setup_ip_url   = make_label(ui.st_setup_team, &inter_bold_24,   COL_BASE_ON, 308, 142, "http://192.168.1.10/setup", LV_TEXT_ALIGN_LEFT, 488);
     ui.setup_mdns_url = make_label(ui.st_setup_team, &inter_medium_20, COL_SUB,     308, 184, "http://scorebug.local/setup", LV_TEXT_ALIGN_LEFT, 488);
     make_label(ui.st_setup_team, &inter_medium_16,   COL_MUTED, 308, 240, "CHOOSE YOUR MLB TEAM & TIMEZONE TO LAUNCH", LV_TEXT_ALIGN_LEFT, 488);

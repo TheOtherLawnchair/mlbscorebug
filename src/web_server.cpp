@@ -67,14 +67,6 @@ input,select{width:100%;background:#141416;color:#fff;border:1px solid #27272a;p
 <h1>MLB Scorebug <span id="fw" class="pill">v1.0.0</span></h1>
 <div class="sub" id="subtitle">Loading device status...</div>
 
-<div class="card" id="portalCard" style="display:none">
-  <div class="lbl">Wi-Fi Setup (Captive Portal)</div>
-  <div class="row" style="margin-bottom:8px">
-    <select id="scanList" onchange="if(this.value)document.getElementById('ssid').value=this.value"><option value="">Scanning networks...</option></select>
-    <button style="flex:0 0 auto;text-align:center" onclick="scanWifi()">Rescan</button>
-  </div>
-</div>
-
 <div class="card" id="modeCard">
   <div class="lbl">Display Mode &amp; Live Preview</div>
   <div class="grid" id="modeGrid"></div>
@@ -156,8 +148,11 @@ input,select{width:100%;background:#141416;color:#fff;border:1px solid #27272a;p
 
 <div class="card">
   <div class="lbl">Wi-Fi &amp; Remote OTA</div>
-  <input id="ssid" placeholder="Wi-Fi SSID">
-  <input id="pass" type="password" placeholder="Wi-Fi Password (leave blank to keep current)">
+  <input id="ssid" placeholder="Wi-Fi Network Name (SSID)" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+  <div class="row" style="margin-bottom:10px">
+    <input id="pass" type="password" placeholder="Wi-Fi Password (leave blank to keep current)" style="margin:0" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+    <button type="button" style="flex:0 0 72px;text-align:center" onclick="toggleCtrlPw(this)">Show</button>
+  </div>
   <div class="row">
     <input id="ota_url" placeholder="OTA Manifest Base URL (optional)">
     <select id="ota_channel" style="flex:0 0 130px"><option value="beta">beta</option><option value="stable">stable</option></select>
@@ -184,6 +179,7 @@ input,select{width:100%;background:#141416;color:#fff;border:1px solid #27272a;p
 
 <div style="border-top:1px solid #1f1f23;padding:16px 0 8px;font-size:12px;color:#52525b;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
   <span>MLB Scorebug <span id="footFw">v1.0.0</span></span>
+  <a href="/setup" style="color:#71717a;text-decoration:none">Guided Setup Wizard</a>
   <a href="https://github.com/TheOtherLawnchair/mlbscorebug" target="_blank" rel="noopener" style="color:#71717a;text-decoration:none">github.com/TheOtherLawnchair/mlbscorebug</a>
 </div>
 
@@ -274,8 +270,7 @@ async function loadStatus(){
   const r=await fetch('/api/status'); const d=await r.json();
   document.getElementById('fw').textContent='v'+d.fw_version;
   const ffw=document.getElementById('footFw'); if(ffw) ffw.textContent='v'+d.fw_version;
-  document.getElementById('subtitle').textContent=(d.ap_mode?'CAPTIVE PORTAL · 192.168.4.1':d.device_name+'.local · '+d.ip)+' · State: '+d.state+' · Theme: '+d.win_headline;
-  if(d.ap_mode){document.getElementById('portalCard').style.display='block';scanWifi();}
+  document.getElementById('subtitle').textContent=(d.ap_mode?'SETUP MODE · 192.168.4.1':d.device_name+'.local · '+d.ip)+' · State: '+d.state+' · Theme: '+d.win_headline;
   const mg=document.getElementById('modeGrid'); mg.innerHTML='';
   MODES.forEach(([k,lbl])=>{
     const b=document.createElement('button'); b.textContent=lbl;
@@ -345,12 +340,7 @@ async function saveSettings(){
   const d=await r.json(); toast(d.message||'Saved');
   if(!d.rebooting) loadStatus();
 }
-async function scanWifi(){
-  const sel=document.getElementById('scanList'); sel.innerHTML='<option value="">Scanning...</option>';
-  const r=await fetch('/api/wifi/scan'); const d=await r.json();
-  sel.innerHTML='<option value="">Select a Wi-Fi network...</option>';
-  (d.networks||[]).forEach(n=>{const o=document.createElement('option');o.value=n.ssid;o.textContent=`${n.ssid} (${n.rssi} dBm)`;sel.appendChild(o);});
-}
+function toggleCtrlPw(btn){const p=document.getElementById('pass');const show=p.type==='password';p.type=show?'text':'password';btn.textContent=show?'Hide':'Show';}
 async function checkOta(){await fetch('/api/ota/check',{method:'POST'});toast('OTA check queued');setTimeout(loadStatus,3000);}
 async function rebootDev(){await fetch('/api/reboot',{method:'POST'});toast('Rebooting...');}
 renderAnimGrids();
@@ -365,79 +355,205 @@ static const char kSetupHtml[] PROGMEM = R"HTML(<!DOCTYPE html>
 <title>MLB Scorebug — Setup</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Inter',system-ui,sans-serif;padding:24px 20px;max-width:680px;margin:0 auto;line-height:1.45}
+body{background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Inter',system-ui,sans-serif;padding:24px 18px 40px;max-width:640px;margin:0 auto;line-height:1.45;-webkit-font-smoothing:antialiased}
 .kicker{font-size:11px;font-weight:600;letter-spacing:.12em;color:#71717a;text-transform:uppercase;margin-bottom:6px}
-h1{font-size:26px;font-weight:700;letter-spacing:-.01em;margin-bottom:6px}
-.sub{color:#a1a1aa;font-size:14px;margin-bottom:24px}
+h1{font-size:26px;font-weight:700;letter-spacing:-.02em;margin-bottom:6px}
+.sub{color:#a1a1aa;font-size:14px;margin-bottom:20px}
+.status-pill{display:none;align-items:center;gap:8px;background:#141416;border:1px solid #1f1f23;padding:10px 12px;font-size:13px;color:#e4e4e7;margin-bottom:20px}
+.dot{width:8px;height:8px;background:#22c55e;flex:0 0 8px}
 .section{border-top:1px solid #1f1f23;padding:20px 0}
-.lbl{font-size:11px;font-weight:600;letter-spacing:.1em;color:#71717a;text-transform:uppercase;margin-bottom:10px}
-input,select{width:100%;background:#141416;color:#fff;border:1px solid #27272a;padding:11px 12px;font-size:14px;margin-bottom:12px}
-input:focus,select:focus{outline:none;border-color:#fff}
+.sec-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.1em;color:#71717a;text-transform:uppercase}
+.tag{font-size:11px;color:#71717a}
+.flbl{display:block;font-size:12px;font-weight:600;color:#d4d4d8;margin-bottom:6px}
+input{width:100%;background:#141416;color:#fff;border:1px solid #27272a;padding:12px;font-size:16px;margin-bottom:12px;border-radius:0;-webkit-appearance:none}
+input:focus{outline:none;border-color:#fff}
+.pw-row{display:flex;gap:8px;margin-bottom:8px}
+.pw-row input{margin:0;flex:1}
+.pw-btn{background:#141416;color:#d4d4d8;border:1px solid #27272a;padding:0 14px;font-size:13px;font-weight:600;cursor:pointer;flex:0 0 auto}
+.pw-btn:hover{border-color:#52525b;color:#fff}
+.hint{font-size:12px;color:#71717a;margin-top:2px}
+.warn-box{display:none;background:#141416;border:1px solid #3f3f46;border-left:3px solid #f59e0b;padding:10px 12px;font-size:13px;color:#e4e4e7;margin-bottom:14px}
+.err{font-size:13px;color:#f59e0b;margin-top:8px;min-height:18px}
+.sel-bar{position:relative;background:#141416;border:1px solid #27272a;padding:11px 12px 11px 16px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sel-bar .tbar{width:4px}
+.sel-meta{font-size:11px;font-weight:600;letter-spacing:.08em;color:#71717a;text-transform:uppercase}
+.sel-val{font-size:15px;font-weight:700;color:#fff;margin-top:1px}
 .div-title{font-size:11px;font-weight:600;letter-spacing:.1em;color:#52525b;text-transform:uppercase;margin:14px 0 8px}
-.team-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
+.div-title:first-child{margin-top:0}
+.team-scroll{max-height:260px;overflow-y:auto;-webkit-overflow-scrolling:touch;border:1px solid #1f1f23;background:#09090b;padding:10px}
+.team-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 .tbtn{position:relative;background:#141416;color:#fff;border:1px solid #1f1f23;padding:10px 10px 10px 14px;text-align:left;cursor:pointer;transition:border-color .12s,background .12s}
 .tbtn:hover{border-color:#52525b}
 .tbtn.sel{background:#18181b;border-color:#fff}
 .tbar{position:absolute;left:0;top:0;bottom:0;width:4px}
 .ttri{font-size:15px;font-weight:700;letter-spacing:.04em}
 .tname{font-size:11px;color:#a1a1aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-.cta{width:100%;background:#fff;color:#000;border:1px solid #fff;padding:14px 16px;font-size:15px;font-weight:700;letter-spacing:.02em;cursor:pointer;margin-top:8px}
+.tz-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-bottom:10px}
+.tzbtn{background:#141416;color:#d4d4d8;border:1px solid #1f1f23;padding:11px 10px;font-size:13px;font-weight:600;cursor:pointer;text-align:center}
+.tzbtn:hover{border-color:#52525b;color:#fff}
+.tzbtn.sel{background:#fff;color:#000;border-color:#fff}
+details{margin-top:14px;border-top:1px solid #1f1f23;padding-top:12px}
+summary{font-size:12px;font-weight:600;color:#71717a;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:' +';color:#52525b}
+details[open] summary::after{content:' −'}
+.adv-body{margin-top:12px}
+.cta{width:100%;background:#fff;color:#000;border:1px solid #fff;padding:15px 16px;font-size:15px;font-weight:700;letter-spacing:.01em;cursor:pointer;margin-top:18px}
 .cta:disabled{opacity:.5;cursor:wait}
+.done-card{display:none;position:relative;background:#141416;border:1px solid #27272a;padding:24px 20px 24px 24px;margin-top:8px}
+.done-card h2{font-size:22px;font-weight:700;letter-spacing:-.01em;margin:6px 0 10px}
+.done-card p{font-size:14px;color:#a1a1aa;margin-bottom:14px}
+.done-tip{border-top:1px solid #27272a;padding-top:12px;font-size:13px;color:#d4d4d8}
 .foot{border-top:1px solid #1f1f23;margin-top:24px;padding-top:14px;font-size:12px;color:#52525b;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .foot a{color:#71717a;text-decoration:none}
-#msg{margin-top:10px;font-size:13px;color:#f59e0b;min-height:20px}
 </style>
 </head>
 <body>
-<div class="kicker">First-Run Setup</div>
-<h1>Pick Your MLB Team</h1>
-<p class="sub">Choose the club your Scorebug follows and your local timezone. You can change any setting later from this address.</p>
+<div class="kicker" id="kicker">MLB Scorebug · Setup</div>
+<h1 id="title">Set Up Your Scorebug</h1>
+<p class="sub" id="subtitle">Enter your home Wi-Fi, pick your team, and launch in one step.</p>
 
-<div class="section">
-  <div class="lbl">1. MLB Team</div>
-  <input id="filter" placeholder="Search team (e.g. Yankees, Giants, NYY, Dodgers)..." oninput="renderTeams()">
-  <div id="teamWrap">Loading teams...</div>
+<div id="staPill" class="status-pill"><span class="dot"></span><span id="staText">Connected to Wi-Fi</span></div>
+
+<div id="formWrap">
+  <div class="section" id="wifiSec">
+    <div class="sec-head"><div class="lbl" id="wifiLbl">1. Home Wi-Fi</div><span class="tag">2.4 GHz</span></div>
+    <div id="retryWarn" class="warn-box"></div>
+    <label class="flbl" for="ssid">Wi-Fi Network Name (SSID)</label>
+    <input id="ssid" placeholder="Enter your home Wi-Fi name" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+    <label class="flbl" for="pass">Wi-Fi Password</label>
+    <div class="pw-row">
+      <input id="pass" type="password" placeholder="Enter Wi-Fi password" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+      <button type="button" class="pw-btn" onclick="togglePw(this)">Show</button>
+    </div>
+    <div class="hint" id="pwHint">Case-sensitive. Leave blank only for an open network.</div>
+    <div class="err" id="wifiErr"></div>
+  </div>
+
+  <div class="section">
+    <div class="sec-head"><div class="lbl" id="teamLbl">2. Favorite MLB Team</div><span class="tag">30 Clubs</span></div>
+    <div class="sel-bar">
+      <span class="tbar" id="selBar" style="background:#fff"></span>
+      <div>
+        <div class="sel-meta">Selected Team</div>
+        <div class="sel-val" id="selVal">Loading...</div>
+      </div>
+    </div>
+    <input id="filter" placeholder="Search team (e.g. Yankees, Giants, Dodgers, NYY)..." oninput="renderTeams()">
+    <div id="teamWrap" class="team-scroll" style="color:#71717a;font-size:13px">Loading teams...</div>
+  </div>
+
+  <div class="section">
+    <div class="sec-head"><div class="lbl" id="tzLbl">3. Timezone</div><span class="tag" id="tzTag"></span></div>
+    <div class="tz-grid" id="tzGrid"></div>
+    <input id="tzPosix" placeholder="POSIX TZ (e.g. EST5EDT,M3.2.0,M11.1.0)" style="display:none;margin-top:4px" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+    <details>
+      <summary>Optional: Local Device Name (.local)</summary>
+      <div class="adv-body">
+        <label class="flbl" for="devName">mDNS Hostname</label>
+        <input id="devName" placeholder="scorebug" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+        <div class="hint">Used to open settings later at http://&lt;name&gt;.local</div>
+      </div>
+    </details>
+    <button id="saveBtn" class="cta" type="button" onclick="launch()">Connect &amp; Launch Scorebug</button>
+    <div class="err" id="msg"></div>
+  </div>
 </div>
 
-<div class="section">
-  <div class="lbl">2. Timezone</div>
-  <select id="tzPreset" onchange="onTzPreset(this.value)">
-    <option value="PST8PDT,M3.2.0,M11.1.0">Pacific Time (PT)</option>
-    <option value="MST7MDT,M3.2.0,M11.1.0">Mountain Time (MT)</option>
-    <option value="CST6CDT,M3.2.0,M11.1.0">Central Time (CT)</option>
-    <option value="EST5EDT,M3.2.0,M11.1.0">Eastern Time (ET)</option>
-    <option value="MST7">Arizona (MST, no DST)</option>
-    <option value="__custom">Custom POSIX TZ...</option>
-  </select>
-  <input id="tzPosix" placeholder="POSIX TZ string (e.g. EST5EDT,M3.2.0,M11.1.0)" style="display:none">
-  <div class="lbl" style="margin-top:10px">3. Local Name (Optional)</div>
-  <input id="devName" placeholder="scorebug (reachable at scorebug.local)">
-  <button id="saveBtn" class="cta" onclick="launch()">Save &amp; Launch Scorebug</button>
-  <div id="msg"></div>
+<div id="doneCard" class="done-card">
+  <span class="tbar" id="doneBar" style="background:#fff"></span>
+  <div class="kicker" id="doneKicker">All Set</div>
+  <h2 id="doneTitle">Connecting...</h2>
+  <p id="doneBody"></p>
+  <div class="done-tip" id="doneTip"></div>
 </div>
 
 <div class="foot">
   <span>MLB Scorebug <span id="fw">v1.0.0</span></span>
-  <a href="/?full=1">Full Control Panel</a>
+  <a href="/?full=1">Control Panel</a>
   <a href="https://github.com/TheOtherLawnchair/mlbscorebug" target="_blank" rel="noopener">github.com/TheOtherLawnchair/mlbscorebug</a>
 </div>
 
 <script>
-let allTeams=[], selectedTeam=147;
 const DIV_ORDER=['AL EAST','AL CENTRAL','AL WEST','NL EAST','NL CENTRAL','NL WEST'];
+const TZ_OPTS=[
+  ['Pacific (PT)','PST8PDT,M3.2.0,M11.1.0'],
+  ['Mountain (MT)','MST7MDT,M3.2.0,M11.1.0'],
+  ['Central (CT)','CST6CDT,M3.2.0,M11.1.0'],
+  ['Eastern (ET)','EST5EDT,M3.2.0,M11.1.0'],
+  ['Arizona (MST)','MST7'],
+  ['Custom...','__custom']
+];
+let apMode=true, allTeams=[], selectedTeam=147, selectedTz='PST8PDT,M3.2.0,M11.1.0';
 
-function onTzPreset(v){
-  const inp=document.getElementById('tzPosix');
-  if(v==='__custom'){inp.style.display='block';inp.focus();}
-  else{inp.style.display='none';inp.value=v;}
+function togglePw(btn){
+  const p=document.getElementById('pass');
+  const show=p.type==='password';
+  p.type=show?'text':'password';
+  btn.textContent=show?'Hide':'Show';
+}
+
+function detectBrowserTz(){
+  try{
+    const iana=Intl.DateTimeFormat().resolvedOptions().timeZone||'';
+    if(/Phoenix/.test(iana)) return 'MST7';
+    if(/Los_Angeles|Vancouver|Tijuana/.test(iana)) return 'PST8PDT,M3.2.0,M11.1.0';
+    if(/Denver|Boise|Edmonton|Salt_Lake/.test(iana)) return 'MST7MDT,M3.2.0,M11.1.0';
+    if(/Chicago|Winnipeg|Mexico_City/.test(iana)) return 'CST6CDT,M3.2.0,M11.1.0';
+    if(/New_York|Toronto|Detroit|Indiana|Kentucky/.test(iana)) return 'EST5EDT,M3.2.0,M11.1.0';
+  }catch(e){}
+  return '';
+}
+
+function curTeam(){
+  return allTeams.find(t=>t.id===selectedTeam)||{id:selectedTeam,tri:'MLB',name:'MLB Team',accent:'#ffffff'};
+}
+
+function updateSelectedUi(){
+  const t=curTeam();
+  document.getElementById('selBar').style.background=t.accent||'#fff';
+  document.getElementById('selVal').textContent=t.tri+' · '+t.name;
+  const btn=document.getElementById('saveBtn');
+  if(!btn.disabled){
+    btn.textContent=(apMode?'Connect & Launch ':'Save & Launch ')+t.tri;
+  }
+}
+
+function renderTz(){
+  const g=document.getElementById('tzGrid'); g.innerHTML='';
+  const isPreset=TZ_OPTS.some(o=>o[1]===selectedTz && o[1]!=='__custom');
+  TZ_OPTS.forEach(([lbl,val])=>{
+    const b=document.createElement('button');
+    b.type='button';
+    const active=(val==='__custom')?!isPreset:(selectedTz===val);
+    b.className='tzbtn'+(active?' sel':'');
+    b.textContent=lbl;
+    b.onclick=()=>{
+      const inp=document.getElementById('tzPosix');
+      if(val==='__custom'){
+        selectedTz='__custom';
+        inp.style.display='block';
+        inp.focus();
+      }else{
+        selectedTz=val;
+        inp.value=val;
+        inp.style.display='none';
+      }
+      renderTz();
+    };
+    g.appendChild(b);
+  });
 }
 
 function renderTeams(){
   const q=document.getElementById('filter').value.trim().toLowerCase();
   const wrap=document.getElementById('teamWrap'); wrap.innerHTML='';
+  let shown=0;
   DIV_ORDER.forEach(div=>{
     const items=allTeams.filter(t=>(t.div===div)&&(!q||t.name.toLowerCase().includes(q)||t.tri.toLowerCase().includes(q)||div.toLowerCase().includes(q)));
     if(!items.length) return;
+    shown+=items.length;
     const h=document.createElement('div'); h.className='div-title'; h.textContent=div; wrap.appendChild(h);
     const g=document.createElement('div'); g.className='team-grid';
     items.forEach(t=>{
@@ -445,49 +561,134 @@ function renderTeams(){
       b.type='button';
       b.className='tbtn'+(t.id===selectedTeam?' sel':'');
       b.innerHTML=`<span class="tbar" style="background:${t.accent||'#fff'}"></span><div class="ttri">${t.tri}</div><div class="tname">${t.name}</div>`;
-      b.onclick=()=>{selectedTeam=t.id;renderTeams();};
+      b.onclick=()=>{selectedTeam=t.id;renderTeams();updateSelectedUi();};
       g.appendChild(b);
     });
     wrap.appendChild(g);
   });
+  if(!shown){wrap.innerHTML='<div style="color:#71717a;font-size:13px;padding:8px 0">No teams match that search.</div>';}
 }
 
 async function init(){
-  const r=await fetch('/api/status'); const d=await r.json();
-  document.getElementById('fw').textContent='v'+d.fw_version;
-  allTeams=d.teams||[];
-  selectedTeam=d.team_id||147;
-  document.getElementById('devName').value=d.device_name||'scorebug';
-  const preset=document.getElementById('tzPreset');
-  const tz=d.tz_posix||'PST8PDT,M3.2.0,M11.1.0';
-  let matched=false;
-  for(const o of preset.options){ if(o.value===tz){preset.value=tz;matched=true;break;} }
-  if(!matched){preset.value='__custom';document.getElementById('tzPosix').style.display='block';}
-  document.getElementById('tzPosix').value=tz;
-  renderTeams();
+  try{
+    const r=await fetch('/api/status'); const d=await r.json();
+    apMode=!!d.ap_mode;
+    document.getElementById('fw').textContent='v'+d.fw_version;
+    allTeams=d.teams||[];
+    selectedTeam=d.team_id||147;
+    document.getElementById('devName').value=d.device_name||'scorebug';
+
+    if(apMode){
+      document.getElementById('wifiSec').style.display='block';
+      document.getElementById('staPill').style.display='none';
+      document.getElementById('kicker').textContent='MLB Scorebug · One-Step Setup';
+      document.getElementById('title').textContent='Set Up Your Scorebug';
+      document.getElementById('subtitle').textContent='Enter your home Wi-Fi, choose your team, and launch — no second QR scan needed.';
+      document.getElementById('teamLbl').textContent='2. Favorite MLB Team';
+      document.getElementById('tzLbl').textContent='3. Timezone';
+      if(d.wifi_ssid){
+        document.getElementById('ssid').value=d.wifi_ssid;
+        document.getElementById('pwHint').textContent='Re-enter your Wi-Fi password, or leave blank to keep the saved password.';
+        if(d.setup_complete){
+          const w=document.getElementById('retryWarn');
+          w.textContent='Could not connect to "'+d.wifi_ssid+'". Check the network name (2.4 GHz) and re-enter the password below.';
+          w.style.display='block';
+        }
+      }
+    }else{
+      document.getElementById('wifiSec').style.display='none';
+      document.getElementById('staPill').style.display='flex';
+      document.getElementById('staText').textContent='Connected to '+(d.wifi_ssid||'Wi-Fi')+(d.ip?' · '+d.ip:'');
+      document.getElementById('kicker').textContent='Wi-Fi Connected · Final Step';
+      document.getElementById('title').textContent='Pick Your MLB Team';
+      document.getElementById('subtitle').textContent='Choose your club and timezone to launch your live scorebug.';
+      document.getElementById('teamLbl').textContent='1. Favorite MLB Team';
+      document.getElementById('tzLbl').textContent='2. Timezone';
+    }
+
+    const detected=(!d.setup_complete)?detectBrowserTz():'';
+    const tz=detected||d.tz_posix||'PST8PDT,M3.2.0,M11.1.0';
+    selectedTz=tz;
+    document.getElementById('tzPosix').value=tz;
+    const isPreset=TZ_OPTS.some(o=>o[1]===tz && o[1]!=='__custom');
+    if(!isPreset) document.getElementById('tzPosix').style.display='block';
+    if(detected) document.getElementById('tzTag').textContent='Auto-detected';
+
+    renderTz();
+    renderTeams();
+    updateSelectedUi();
+  }catch(e){
+    document.getElementById('msg').textContent='Could not reach Scorebug — reload this page to retry.';
+  }
 }
 
 async function launch(){
   const btn=document.getElementById('saveBtn');
   const msg=document.getElementById('msg');
-  const tz=document.getElementById('tzPosix').value.trim()||document.getElementById('tzPreset').value;
+  const werr=document.getElementById('wifiErr');
+  msg.textContent=''; werr.textContent='';
+
+  const tz=(selectedTz==='__custom'?document.getElementById('tzPosix').value.trim():selectedTz)||'PST8PDT,M3.2.0,M11.1.0';
   const dn=document.getElementById('devName').value.trim()||'scorebug';
-  btn.disabled=true; btn.textContent='Saving...'; msg.textContent='';
+  const payload={team_id:selectedTeam,tz_posix:tz,device_name:dn,setup_complete:true};
+
+  let ssid='';
+  if(apMode){
+    ssid=document.getElementById('ssid').value.trim();
+    if(!ssid){
+      werr.textContent='Please enter your Wi-Fi network name (SSID).';
+      document.getElementById('ssid').scrollIntoView({behavior:'smooth',block:'center'});
+      document.getElementById('ssid').focus();
+      return;
+    }
+    payload.wifi_ssid=ssid;
+    payload.wifi_pass=document.getElementById('pass').value;
+  }
+
+  const t=curTeam();
+  btn.disabled=true;
+  btn.textContent=apMode?'Connecting...':'Saving...';
+
+  const showDone=()=>{
+    document.getElementById('formWrap').style.display='none';
+    const card=document.getElementById('doneCard');
+    document.getElementById('doneBar').style.background=t.accent||'#fff';
+    if(apMode){
+      document.getElementById('doneKicker').textContent='All Set · Rebooting';
+      document.getElementById('doneTitle').textContent='Connecting to '+ssid;
+      document.getElementById('doneBody').textContent='Your Scorebug is restarting and will automatically launch '+t.name+' in about 10 seconds. You can close this window — no second QR scan is needed.';
+      document.getElementById('doneTip').textContent='Tip: Double-tap the enclosure anytime to see its settings URL and QR code for brightness, broadcast delay, or animations.';
+    }else{
+      document.getElementById('doneKicker').textContent='Saved';
+      document.getElementById('doneTitle').textContent='Launching '+t.name;
+      document.getElementById('doneBody').textContent='Your Scorebug is updating now. Opening the Control Panel...';
+      document.getElementById('doneTip').textContent='Double-tap the enclosure anytime to pull up this page again.';
+      setTimeout(()=>{window.location.href='/?full=1';},1200);
+    }
+    card.style.display='block';
+  };
+
   try{
     const r=await fetch('/api/config',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({team_id:selectedTeam,tz_posix:tz,device_name:dn,setup_complete:true})
+      body:JSON.stringify(payload)
     });
     const d=await r.json();
     if(d.ok){
-      msg.textContent='Saved! Scorebug is launching your team now...';
-      setTimeout(()=>{window.location.href='/?full=1';},1200);
+      showDone();
     }else{
-      msg.textContent=d.message||'Failed to save'; btn.disabled=false; btn.textContent='Save & Launch Scorebug';
+      msg.textContent=d.message||'Failed to save settings.';
+      btn.disabled=false; updateSelectedUi();
     }
   }catch(e){
-    msg.textContent='Connection error — please retry.'; btn.disabled=false; btn.textContent='Save & Launch Scorebug';
+    if(apMode){
+      // SoftAP may drop right as ESP32 reboots after persisting config
+      showDone();
+    }else{
+      msg.textContent='Connection error — please retry.';
+      btn.disabled=false; updateSelectedUi();
+    }
   }
 }
 init();
@@ -500,9 +701,9 @@ static void handle_setup() {
 }
 
 static void handle_root() {
-    if (!wifi_portal_is_ap_active() && s_cfg && !s_cfg->setup_complete && !s_server.hasArg("full")) {
-        s_server.sendHeader("Location", "/setup", true);
-        s_server.send(302, "text/plain", "");
+    if ((wifi_portal_is_ap_active() || (s_cfg && !s_cfg->setup_complete)) && !s_server.hasArg("full")) {
+        s_server.sendHeader("Cache-Control", "no-store");
+        s_server.send_P(200, "text/html", kSetupHtml);
         return;
     }
     s_server.sendHeader("Cache-Control", "no-store");
@@ -637,23 +838,6 @@ static void handle_brightness() {
     s_server.send(200, "application/json", "{\"ok\":true}");
 }
 
-static void handle_wifi_scan() {
-    int n = WiFi.scanNetworks(false, false);
-    JsonDocument doc;
-    JsonArray arr = doc["networks"].to<JsonArray>();
-    for (int i = 0; i < n && i < 20; ++i) {
-        String ss = WiFi.SSID(i);
-        if (ss.length() == 0) continue;
-        JsonObject o = arr.add<JsonObject>();
-        o["ssid"] = ss;
-        o["rssi"] = WiFi.RSSI(i);
-    }
-    WiFi.scanDelete();
-    String out;
-    serializeJson(doc, out);
-    s_server.send(200, "application/json", out);
-}
-
 static void handle_config() {
     if (!s_cfg) {
         s_server.send(500, "application/json", "{\"ok\":false}");
@@ -736,16 +920,18 @@ static void handle_config() {
             strlcpy(s_cfg->ota_channel, ch, sizeof(s_cfg->ota_channel));
         }
     }
+    bool ssid_changed = false;
     if (doc["wifi_ssid"].is<const char*>()) {
         const char* ss = doc["wifi_ssid"];
         if (ss[0] && strcmp(ss, s_cfg->wifi_ssid) != 0) {
             strlcpy(s_cfg->wifi_ssid, ss, sizeof(s_cfg->wifi_ssid));
             wifi_changed = true;
+            ssid_changed = true;
         }
     }
     if (doc["wifi_pass"].is<const char*>()) {
         const char* pw = doc["wifi_pass"];
-        if (pw[0]) {
+        if (ssid_changed || pw[0]) {
             strlcpy(s_cfg->wifi_pass, pw, sizeof(s_cfg->wifi_pass));
             wifi_changed = true;
         }
@@ -755,8 +941,10 @@ static void handle_config() {
     if (s_cfg_cb) s_cfg_cb(wifi_changed, team_changed, tz_changed);
 
     if (wifi_changed || wifi_portal_is_ap_active()) {
+        s_server.sendHeader("Connection", "close");
         s_server.send(200, "application/json", "{\"ok\":true,\"rebooting\":true,\"message\":\"Saved! Rebooting to connect...\"}");
-        delay(600);
+        s_server.client().flush();
+        delay(800);
         ESP.restart();
     } else {
         s_server.send(200, "application/json", "{\"ok\":true,\"rebooting\":false,\"message\":\"Settings saved\"}");
@@ -842,7 +1030,6 @@ void web_server_init(DeviceConfig* cfg,
     s_server.on("/api/anim/demo", HTTP_POST, handle_anim_demo);
     s_server.on("/api/anim/cancel", HTTP_POST, handle_anim_cancel);
     s_server.on("/api/brightness", HTTP_POST, handle_brightness);
-    s_server.on("/api/wifi/scan", HTTP_GET, handle_wifi_scan);
     s_server.on("/api/config", HTTP_POST, handle_config);
     s_server.on("/api/ota/check", HTTP_POST, handle_ota_check);
     s_server.on("/api/ota/upload", HTTP_POST, handle_ota_upload_done, handle_ota_upload_data);
